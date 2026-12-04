@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>مكالمات مكتب المبيعات — Mostafa Qassem CO</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --ink:#251f21; --ink2:#585254; --ink3:#8a8486; --ink4:#c0bebf;
+  --page:#ffffff; --sand:#f4efec; --hair:#eae9ea;
+  --teal:#73a89a; --teal-ink:#3d6b60; --teal-bg:#eaf2f0;
+  --red:#ed313e; --red-bg:#fdeced;
+  --ochre:#a8792f; --ochre-bg:#f7efdf;
+  --radius:16px;
+  --font: system-ui, -apple-system, "Segoe UI", "Noto Kufi Arabic", "Noto Naskh Arabic", Tahoma, sans-serif;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--font); background:var(--page); color:var(--ink);
+  font-size:15px; line-height:1.55; padding-bottom:86px;
+  -webkit-text-size-adjust:100%;
+}
+h1,h2,h3{margin:0; font-weight:600; letter-spacing:-.01em}
+button{font-family:inherit; font-size:inherit; color:inherit; cursor:pointer}
+input,textarea{font-family:inherit; font-size:16px; color:var(--ink)}
+a{color:var(--teal-ink)}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--hair);position:sticky;top:0;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);z-index:20}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:38px;height:38px;border-radius:11px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:19px;flex:none}
+.brand h1{font-size:16px;line-height:1.25}
+.brand p{margin:2px 0 0;font-size:11.5px;color:var(--ink2);letter-spacing:.02em}
+.top .who{font-size:11px;color:var(--ink3);text-align:left;line-height:1.3}
+
+.warn{margin:12px 18px 0;background:var(--red-bg);color:#8f1b24;border-radius:12px;padding:10px 12px;font-size:13px}
+
+main{padding:14px 18px 0}
+.view[hidden]{display:none}
+
+.searchrow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.searchrow input{flex:1;border:1px solid var(--hair);background:#fbfafa;border-radius:12px;padding:12px 14px;min-height:46px;outline:none}
+.searchrow input:focus{border-color:var(--teal);background:#fff}
+
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--hair);background:#fff;border-radius:999px;padding:8px 13px;font-size:13px;min-height:38px;white-space:nowrap;color:var(--ink2)}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip .n{opacity:.6;font-size:11.5px;margin-inline-start:4px}
+
+.meta-line{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink3);margin:0 2px 8px}
+
+.list{display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+.cust{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:#fff;border:1px solid var(--hair);border-radius:14px;padding:12px 13px;min-height:64px}
+.cust:active{background:#faf9f8}
+.avatar{width:40px;height:40px;border-radius:12px;background:var(--sand);display:grid;place-items:center;font-weight:600;color:var(--ink2);flex:none;font-size:15px}
+.cust-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch}
+.cust-name{display:block;font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cust-num{display:block;font-size:12.5px;color:var(--ink2);direction:ltr;text-align:right;font-variant-numeric:tabular-nums;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cust-sub{display:block;font-size:11.5px;color:var(--ink3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:11.5px;padding:5px 10px;border-radius:999px;white-space:nowrap;flex:none;font-weight:600}
+.pill.new{background:var(--sand);color:var(--ink2)}
+.pill.answered{background:#eef1f7;color:#3d4a6b}
+.pill.noanswer{background:#f3f3f4;color:var(--ink2)}
+.pill.interested{background:var(--teal-bg);color:var(--teal-ink)}
+.pill.notinterested{background:#f6f6f6;color:var(--ink3)}
+.pill.callback{background:var(--ochre-bg);color:var(--ochre)}
+.pill.bad{background:var(--red-bg);color:#a41f28}
+
+.empty{text-align:center;color:var(--ink3);padding:36px 12px;font-size:14px}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
+
+.card{background:#fff;border:1px solid var(--hair);border-radius:var(--radius);padding:15px}
+.card h2{font-size:15px;margin-bottom:4px}
+.card p.hint{color:var(--ink2);font-size:13px;margin:0 0 12px}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+.file-drop{display:block;border:1.5px dashed var(--ink4);border-radius:14px;padding:22px 14px;text-align:center;color:var(--ink2);font-size:13.5px;background:#fcfbfb}
+.file-drop input{display:none}
+.file-drop b{display:block;color:var(--ink);font-size:14.5px;margin-bottom:3px}
+
+textarea{width:100%;border:1px solid var(--hair);border-radius:12px;padding:12px;background:#fbfafa;outline:none;resize:vertical;min-height:96px;line-height:1.6}
+textarea:focus{border-color:var(--teal);background:#fff}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--hair);background:#fff;border-radius:12px;padding:12px 16px;min-height:48px;font-weight:600;font-size:14.5px}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.teal{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn.ghost{background:#fff;color:var(--ink2)}
+.btn.danger{color:var(--red);border-color:#f4d3d6}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.45}
+
+.report{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.report div{background:var(--sand);border-radius:12px;padding:10px 8px;text-align:center}
+.report b{display:block;font-size:19px;line-height:1.2}
+.report span{font-size:11.5px;color:var(--ink2)}
+.badlist{margin-top:10px;display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto}
+.badlist div{font-size:12.5px;color:var(--ink2);background:#fcfbfb;border:1px solid var(--hair);border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;gap:8px}
+.badlist b{color:#a41f28;font-weight:600}
+
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#fff;border:1px solid var(--hair);border-radius:14px;padding:13px}
+.stat b{display:block;font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--ink2)}
+.stat.teal b{color:var(--teal-ink)}
+.stat.red b{color:#a41f28}
+
+.bars{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+.bar{display:grid;grid-template-columns:52px 1fr 42px;align-items:center;gap:9px;font-size:12.5px;color:var(--ink2)}
+.bar .track{height:9px;background:#f1efee;border-radius:99px;overflow:hidden}
+.bar .fill{height:100%;background:var(--teal);border-radius:99px}
+.bar b{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600;text-align:left}
+
+.tabs{position:fixed;inset-inline:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(255,255,255,.97);border-top:1px solid var(--hair);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:30;backdrop-filter:blur(8px)}
+.tabs button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;min-height:52px;color:var(--ink3);font-size:11px;border-radius:12px}
+.tabs button.on{color:var(--ink)}
+.tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.sheet{position:fixed;inset:0;background:rgba(37,31,33,.42);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet-inner{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));max-height:94vh;overflow:auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(18px);opacity:.6}to{transform:none;opacity:1}}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.sheet-head h2{font-size:18px}
+.sheet-num{font-size:16px;direction:ltr;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums;margin-top:3px}
+.close{width:36px;height:36px;border-radius:50%;border:1px solid var(--hair);background:#fff;font-size:17px;line-height:1;color:var(--ink2);flex:none}
+.callbtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:56px;border-radius:14px;background:var(--teal);color:#fff;font-weight:700;font-size:17px;text-decoration:none;margin:6px 0 14px}
+.callbtn svg{width:22px;height:22px;fill:currentColor}
+.lbl{font-size:12.5px;color:var(--ink2);margin:14px 0 7px;font-weight:600}
+.status-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.status-grid button{border:1px solid var(--hair);background:#fff;border-radius:11px;padding:11px 6px;font-size:13px;min-height:46px;color:var(--ink2);font-weight:600}
+.status-grid button.on{color:#fff;border-color:transparent}
+.status-grid button.on[data-s="new"]{background:var(--ink2)}
+.status-grid button.on[data-s="answered"]{background:#3d4a6b}
+.status-grid button.on[data-s="noanswer"]{background:#6f6a6c}
+.status-grid button.on[data-s="interested"]{background:var(--teal)}
+.status-grid button.on[data-s="notinterested"]{background:#8a8486}
+.status-grid button.on[data-s="callback"]{background:var(--ochre)}
+.noterow{display:flex;gap:8px;align-items:flex-start}
+.noterow textarea{flex:1;min-height:84px}
+.mic{width:56px;height:56px;border-radius:14px;border:1px solid var(--hair);background:#fff;display:grid;place-items:center;flex:none}
+.mic svg{width:23px;height:23px;stroke:var(--ink2);fill:none;stroke-width:1.7;stroke-linecap:round}
+.mic.rec{background:var(--red);border-color:var(--red)}
+.mic.rec svg{stroke:#fff}
+.mic-hint{font-size:11.5px;color:var(--ink3);margin-top:6px}
+.history{margin-top:16px;border-top:1px solid var(--hair);padding-top:10px}
+.history h3{font-size:13px;color:var(--ink2);margin-bottom:8px}
+.hrow{display:flex;gap:9px;font-size:12.5px;color:var(--ink2);padding:7px 0;border-bottom:1px solid #f6f5f5}
+.hrow .when{color:var(--ink3);flex:none;font-variant-numeric:tabular-nums}
+.hrow .note{color:var(--ink)}
+.sheet-actions{display:flex;gap:8px;margin-top:16px}
+.sheet-actions .btn{flex:1}
+
+.toast{position:fixed;bottom:96px;inset-inline:16px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:12px;font-size:13.5px;text-align:center;z-index:80;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+
+.about{font-size:12.5px;color:var(--ink2);line-height:1.7}
+.about b{color:var(--ink)}
+.about ul{margin:8px 0 0;padding-inline-start:18px}
+.about li{margin-bottom:5px}
+.foot{color:var(--ink3);font-size:11.5px;text-align:center;padding:22px 0 8px}
+
+@media (min-width:720px){
+  main{max-width:760px;margin:0 auto;padding:18px 24px 0}
+  .top{padding:16px 24px 12px}
+  .tabs{max-width:760px;margin:0 auto;border:1px solid var(--hair);border-radius:16px 16px 0 0;inset-inline:0;left:50%;transform:translateX(-50%)}
+  .stats{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo">م</div>
+    <div>
+      <h1>مكالمات المبيعات</h1>
+      <p>Mostafa Qassem CO</p>
+    </div>
+  </div>
+  <div class="who" id="topWho">خط الشركة</div>
+</header>
+
+<div class="warn" id="storageWarn" hidden>التخزين في المتصفح ده مش متاح، فأي شغل هيتلغى أول ما تقفل الصفحة. افتح اللينك من كروم عادي.</div>
+
+<main>
+  <!-- العملاء -->
+  <section class="view" id="view-list">
+    <div class="searchrow">
+      <input id="q" type="search" placeholder="دوّر باسم أو رقم…" autocomplete="off">
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="meta-line"><span id="listCount">—</span><span id="listProgress">—</span></div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <!-- الرفع -->
+  <section class="view" id="view-import" hidden>
+    <div class="stack">
+      <div class="card">
+        <h2>ارفع شيت العملاء</h2>
+        <p class="hint">إكسل (xlsx) أو CSV أو نص. لو الشيت فيه أعمدة «اسم» و«رقم» البرنامج هيلاقيهم لوحده.</p>
+        <label class="file-drop">
+          <input type="file" id="fileInput" accept=".xlsx,.csv,.txt,.tsv">
+          <b>اختار ملف من الموبايل</b>
+          CSV أو XLSX — أو اضغط هنا
+        </label>
+        <div class="lbl">أو الصق الأرقام هنا (رقم في كل سطر، أو «اسم, رقم»)</div>
+        <textarea id="pasteBox" placeholder="أحمد سيد, 01012345678&#10;محمود عبد الله, 01198765432"></textarea>
+        <div class="sheet-actions">
+          <button class="btn primary" id="btnPaste">نظّف واستورد</button>
+        </div>
+        <div id="importReport"></div>
+      </div>
+
+      <div class="card">
+        <h2>التنضيف بيعمل إيه</h2>
+        <div class="about">
+          <ul>
+            <li>يوحّد صيغة الرقم المصري: <bdi>+201012345678</bdi> و <bdi>0020…</bdi> و <bdi>1012345678</bdi> كلهم يبقوا <bdi>01012345678</bdi>.</li>
+            <li>يشيل المكرر ويحتفظ بأول اسم.</li>
+            <li>يعلّم الأرقام الغلط (ناقصة، زيادة، مش موبايل مصري) من غير ما يحذفها.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- التحليل -->
+  <section class="view" id="view-stats" hidden>
+    <div class="stats" id="statCards"></div>
+    <div class="card" style="margin-top:12px">
+      <h2>أفضل وقت للاتصال</h2>
+      <p class="hint" id="bestTimeHint">بيتحسب من نسبة الرد في كل ساعة.</p>
+      <div class="bars" id="hourBars"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>عملاء محتملين</h2>
+      <p class="hint" id="hotHint">اللي ردّوا وقالوا مهتم.</p>
+      <div class="list" id="hotList"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>ملخص العملاء اللي اتصلت بيهم</h2>
+      <div class="list" id="summaryList"></div>
+      <div class="sheet-actions"><button class="btn ghost wide" id="btnExportCsv">نزّل النتائج CSV</button></div>
+    </div>
+  </section>
+
+  <!-- إعدادات -->
+  <section class="view" id="view-settings" hidden>
+    <div class="stack">
+      <div class="card">
+        <h2>نسخة احتياطية</h2>
+        <p class="hint">البيانات محفوظة على الموبايل ده بس. نزّل نسخة كل فترة.</p>
+        <div class="sheet-actions">
+          <button class="btn" id="btnBackup">نزّل نسخة</button>
+          <label class="btn ghost" style="cursor:pointer">رجّع نسخة<input type="file" id="restoreInput" accept=".json" style="display:none"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>البيانات</h2>
+        <p class="hint" id="dataCount">—</p>
+        <div class="sheet-actions">
+          <button class="btn danger" id="btnResetDemo">امسح البيانات التجريبية</button>
+          <button class="btn danger" id="btnWipe">امسح كل حاجة</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>إيه اللي شغال وإيه اللي لأ</h2>
+        <div class="about">
+          <ul>
+            <li><b>الاتصال:</b> الزرار بيفتح لوحة الاتصال بالرقم — مش بيتصل لوحده. الاتصال التلقائي محتاج تطبيق أندرويد.</li>
+            <li><b>الملاحظة الصوتية:</b> بتشتغل في كروم على أندرويد (محتاجة إنترنت) وبتحوّل الكلام لنص. لو مش متاحة، اكتب الملاحظة عادي.</li>
+            <li><b>تسجيل المكالمة:</b> صفحة ويب مش تقدر تسجل مكالمة. أندرويد ١٠+ بيمنع أي تطبيق تالت يسجل صوت المكالمة، فالحل الوحيد مسجل المكالمات اللي جوه الموبايل نفسه.</li>
+            <li><b>الحفظ:</b> البيانات على الجهاز ده. مسح بيانات المتصفح بيمسحها — اعمل نسخة احتياطية.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="foot">Mostafa Qassem CO — نسخة ١</div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-view="list" class="on" aria-label="العملاء">
+    <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>العملاء</span>
+  </button>
+  <button data-view="import" aria-label="رفع شيت">
+    <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg><span>رفع شيت</span>
+  </button>
+  <button data-view="stats" aria-label="تحليل">
+    <svg viewBox="0 0 24 24"><path d="M5 19V9m7 10V5m7 14v-7"/></svg><span>تحليل</span>
+  </button>
+  <button data-view="settings" aria-label="إعدادات">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span>إعدادات</span>
+  </button>
+</nav>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-inner" id="sheetInner"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== الحالة والتخزين ===== */
+const LS_KEY = 'mq_calls_v1';
+const STATUS = {
+  new:          { label: 'لم يتصل',  cls: 'new' },
+  answered:     { label: 'رد',       cls: 'answered' },
+  noanswer:     { label: 'ماردش',    cls: 'noanswer' },
+  interested:   { label: 'مهتم',     cls: 'interested' },
+  notinterested:{ label: 'مش مهتم',  cls: 'notinterested' },
+  callback:     { label: 'معاودة',   cls: 'callback' }
+};
+const STATUS_ORDER = ['new','answered','noanswer','interested','notinterested','callback'];
+const store = { ok: true };
+let state = null;
+let ui = { view: 'list', filter: 'all', q: '', sheetId: null, sheetStatus: null, sheetNote: '' };
+
+function nowIso(){ return new Date().toISOString(); }
+function loadState(){
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (d && d.v === 1 && Array.isArray(d.customers)) return d;
+    return null;
+  } catch (e) { store.ok = false; return null; }
+}
+function saveState(){
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+  catch (e) {
+    store.ok = false;
+    const w = document.getElementById('storageWarn');
+    if (w) w.hidden = false;
+  }
+}
+function uid(){ return 'c' + Math.random().toString(36).slice(2, 9); }
+
+/* ===== تنضيف الأرقام المصرية ===== */
+function normalizePhone(raw){
+  let s = String(raw == null ? '' : raw).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+                                          .replace(/[^\d+]/g, '');
+  if (s.startsWith('+')) s = s.slice(1);
+  s = s.replace(/\D/g, '');
+  if (s.startsWith('00')) s = s.slice(2);
+  if (s.startsWith('20')) s = s.slice(2);
+  if (/^1[0125]\d{8}$/.test(s)) s = '0' + s;
+  let valid = false, reason = '';
+  if (/^01[0125]\d{8}$/.test(s)) valid = true;
+  else if (/^0[2-9]\d{7,8}$/.test(s)) valid = true;
+  else if (!s) reason = 'فاضي';
+  else if (/^(\d)\1{6,}$/.test(s)) reason = 'أرقام مكررة';
+  else if (/^0(1[0125])/.test(s)) reason = 'ناقص أو زيادة رقم';
+  else if (s.length < 8) reason = 'أقصر من رقم';
+  else if (s.length > 12) reason = 'أطول من رقم';
+  else reason = 'مش رقم مصري';
+  if (valid && /^(\d)\1{6,}$/.test(s)) { valid = false; reason = 'أرقام مكررة'; }
+  return { phone: s, valid, reason };
+}
+
+/* ===== بيانات تجريبية ===== */
+function demoState(){
+  const base = [
+    ['أحمد سيد',        '01012345678'],
+    ['محمود عبد الله',  '01198765432'],
+    ['هبة فتحي',        '01234567890'],
+    ['كريم منصور',      '+201552341876'],
+    ['سارة إبراهيم',    '01098761234'],
+    ['زياد حسن',        '01145678901'],
+    ['شركة النور للعقارات', '0223456789'],
+    ['منى شعبان',       '01278945612'],
+    ['عمرو خليل',       '01011223344'],
+    ['نرمين صابر',      '01155667788'],
+    ['وليد رجب',        '01522334455'],
+    ['إسلام فؤاد',      '01099887766'],
+    ['دينا مصطفى',      '01233445566'],
+    ['طارق العدل',      '01166778899'],
+    ['أميرة سامي',      '01066778899'],
+    ['حسام الدين',      '01555667788'],
+    ['ياسمين قدري',     '01122334455'],
+    ['شريف نبيل',       '01288990011'],
+    ['رمضان أبو زيد',   '01033445566'],
+    ['سلمى عادل',       '01144556677'],
+    ['مكتب الأمل للشحن','0345678901'],
+    ['أحمد سيد',        '01012345678'],
+    ['محمود عبدالله',   '00201012345678'],
+    ['محمد كامل',       '0123456'],
+    ['علي عبد الرحيم',  '010123456789'],
+    ['سمير جابر',       '19000'],
+    ['فاتن سعيد',       '01566778899'],
+    ['خالد الشريف',     '01077889900']
+  ];
+  const now = Date.now();
+  const customers = base.map(([name, raw]) => {
+    const n = normalizePhone(raw);
+    return { id: uid(), name: name, raw: raw, phone: n.phone, valid: n.valid, reason: n.reason, status: 'new', calls: [] };
+  });
+  const seeded = [
+    [0,  -26, 'interested', 'عايز عرض سعر للشقة ١٢٠ متر'],
+    [0,  -25, 'noanswer', ''],
+    [1,  -26, 'answered', 'طلب يرجعله بعد بكرة'],
+    [2,  -25, 'notinterested', 'قال مش مهتم دلوقتي'],
+    [3,  -24, 'interested', 'محتاج تفاصيل التقسيط'],
+    [4,  -26, 'noanswer', ''],
+    [5,  -23, 'answered', 'يسأل عن المقدم'],
+    [7,  -23, 'callback', 'طلب معاودة بعد المغرب'],
+    [8,  -22, 'noanswer', ''],
+    [9,  -22, 'interested', 'مهتم بغرفة وصالة'],
+    [10, -10, 'noanswer', ''],
+    [11, -9,  'answered', 'هيراجع ويبلغني'],
+    [12, -9,  'notinterested', ''],
+    [13, -8,  'interested', 'عايز يشوف المشروع'],
+    [14, -8,  'noanswer', ''],
+    [16, -3,  'callback', 'اتصل بعد ٧'],
+    [17, -2,  'interested', 'طلب بروشور'],
+    [19, -2,  'noanswer', ''],
+    [26, -1,  'answered', 'مشغول، يرجع تاني']
+  ];
+  seeded.forEach(([i, h, st, note]) => {
+    const c = customers[i]; if (!c) return;
+    const t = new Date(now + h * 3600 * 1000).toISOString();
+    c.calls.push({ t: t, result: st, note: note });
+    c.status = st;
+  });
+  return { v: 1, demo: true, customers: customers, createdAt: nowIso() };
+}
+
+/* ===== أدوات ===== */
+function el(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmtDate(iso){
+  if (!iso) return '';
+  const d = new Date(iso);
+  const days = ['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
+  const m = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  const hh = d.getHours(), mm = String(d.getMinutes()).padStart(2, '0');
+  const ap = hh < 12 ? 'ص' : 'م';
+  const h12 = hh % 12 === 0 ? 12 : hh % 12;
+  return days[d.getDay()] + ' ' + d.getDate() + ' ' + m[d.getMonth()] + ' — ' + h12 + ':' + mm + ' ' + ap;
+}
+function fmtShort(iso){
+  if (!iso) return '';
+  const d = new Date(iso);
+  const hh = d.getHours(), ap = hh < 12 ? 'ص' : 'م', h12 = hh % 12 === 0 ? 12 : hh % 12;
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return d.getDate() + '/' + (d.getMonth() + 1) + ' — ' + h12 + ':' + mm + ' ' + ap;
+}
+function initials(name){
+  const p = String(name || '').trim().split(/\s+/);
+  return (p[0] ? p[0][0] : '؟') + (p[1] ? p[1][0] : '');
+}
+function toast(msg){
+  const t = el('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function getCustomer(id){ return state.customers.find(c => c.id === id); }
+function callStats(c){
+  const n = c.calls.length;
+  const answered = c.calls.filter(x => x.result === 'answered' || x.result === 'interested' || x.result === 'notinterested').length;
+  return { n: n, answered: answered, last: c.calls.length ? c.calls[c.calls.length - 1] : null };
+}
+
+/* ===== قايمة العملاء ===== */
+function counts(){
+  const c = { all: state.customers.length };
+  STATUS_ORDER.forEach(s => c[s] = 0);
+  c.bad = 0;
+  state.customers.forEach(x => {
+    if (!x.valid) c.bad++;
+    c[x.status] = (c[x.status] || 0) + 1;
+  });
+  return c;
+}
+function renderChips(){
+  const c = counts();
+  const items = [['all', 'الكل', c.all]].concat(STATUS_ORDER.map(s => [s, STATUS[s].label, c[s] || 0]));
+  items.push(['bad', 'أرقام غلط', c.bad]);
+  el('chips').innerHTML = items.map(([k, label, n]) =>
+    '<button class="chip' + (ui.filter === k ? ' on' : '') + '" data-f="' + k + '">' + label +
+    '<span class="n">' + n + '</span></button>'
+  ).join('');
+}
+function filteredCustomers(){
+  const q = ui.q.trim().toLowerCase();
+  return state.customers.filter(c => {
+    if (ui.filter === 'bad' && c.valid) return false;
+    if (ui.filter !== 'all' && ui.filter !== 'bad' && c.status !== ui.filter) return false;
+    if (!q) return true;
+    return (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.raw || '').includes(q);
+  });
+}
+function renderList(){
+  const rows = filteredCustomers();
+  const total = state.customers.length;
+  const done = state.customers.filter(c => c.calls.length > 0).length;
+  el('listCount').textContent = 'بتعرض ' + rows.length + ' من ' + total;
+  el('listProgress').textContent = done + ' اتصلت بيهم';
+  if (!total) {
+    el('list').innerHTML = '<div class="empty"><b>مفيش عملاء لسه</b>ارفع شيت من تبويب «رفع شيت» وهتلاقي القايمة هنا.</div>';
+    return;
+  }
+  if (!rows.length) {
+    el('list').innerHTML = '<div class="empty"><b>مفيش نتايج</b>غيّر الفلتر أو كلمة البحث.</div>';
+    return;
+  }
+  el('list').innerHTML = rows.map(c => {
+    const s = callStats(c);
+    const pill = c.valid
+      ? '<span class="pill ' + STATUS[c.status].cls + '">' + STATUS[c.status].label + '</span>'
+      : '<span class="pill bad">رقم غلط</span>';
+    const sub = c.valid
+      ? (s.n ? 'آخر مكالمة: ' + fmtShort(s.last.t) + ' — ' + STATUS[s.last.result].label + (s.last.note ? ' · ' + s.last.note : '') : 'لسه ما اتصلتش')
+      : ('مش هينفع يتصل: ' + c.reason);
+    return '<button class="cust" data-id="' + c.id + '">' +
+      '<span class="avatar">' + esc(initials(c.name)) + '</span>' +
+      '<span class="cust-main">' +
+        '<span class="cust-name">' + esc(c.name || 'بدون اسم') + '</span>' +
+        '<span class="cust-num">' + esc(c.phone || c.raw || '—') + '</span>' +
+        '<span class="cust-sub">' + esc(sub) + '</span>' +
+      '</span>' + pill + '</button>';
+  }).join('');
+}
+
+/* ===== شيت المكالمة ===== */
+let recognition = null, recording = false;
+
+function openSheet(id){
+  const c = getCustomer(id); if (!c) return;
+  ui.sheetId = id;
+  ui.sheetStatus = c.status;
+  ui.sheetNote = '';
+  renderSheet();
+  el('sheet').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet(){
+  stopRec();
+  ui.sheetId = null;
+  el('sheet').hidden = true;
+  document.body.style.overflow = '';
+}
+function renderSheet(){
+  const c = getCustomer(ui.sheetId); if (!c) return;
+  const tel = c.phone || c.raw;
+  const hist = c.calls.slice().reverse().map(x =>
+    '<div class="hrow"><span class="when">' + fmtShort(x.t) + '</span>' +
+    '<span>' + STATUS[x.result].label + (x.note ? ' — <span class="note">' + esc(x.note) + '</span>' : '') + '</span></div>'
+  ).join('');
+  const statusBtns = STATUS_ORDER.map(s =>
+    '<button data-s="' + s + '" class="' + (ui.sheetStatus === s ? 'on' : '') + '">' + STATUS[s].label + '</button>'
+  ).join('');
+  el('sheetInner').innerHTML =
+    '<div class="sheet-head">' +
+      '<div><h2>' + esc(c.name || 'بدون اسم') + '</h2>' +
+      '<div class="sheet-num">' + esc(tel) + '</div></div>' +
+      '<button class="close" id="btnClose">✕</button>' +
+    '</div>' +
+    (c.valid
+      ? '<a class="callbtn" id="btnCall" href="tel:' + encodeURIComponent(tel) + '">' +
+        '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.58 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.4 11.4 0 0 0 .58 3.6 1 1 0 0 1-.25 1z"/></svg>' +
+        'اتصل</a>'
+      : '<div class="warn" style="margin:0 0 12px">الرقم ده مش صالح للاتصال: ' + esc(c.reason) + '</div>') +
+    '<div class="lbl">نتيجة المكالمة</div>' +
+    '<div class="status-grid" id="statusGrid">' + statusBtns + '</div>' +
+    '<div class="lbl">ملاحظة</div>' +
+    '<div class="noterow">' +
+      '<textarea id="noteBox" placeholder="اكتب ملاحظة، أو دوس المايك واتكلم">' + esc(ui.sheetNote) + '</textarea>' +
+      '<button class="mic" id="btnMic" aria-label="ملاحظة صوتية"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
+    '</div>' +
+    '<div class="mic-hint" id="micHint">المايك بيحوّل كلامك لنص (كروم على أندرويد).</div>' +
+    '<div class="sheet-actions">' +
+      '<button class="btn primary" id="btnSave">حفظ المكالمة</button>' +
+      '<button class="btn ghost" id="btnCancel">إلغاء</button>' +
+    '</div>' +
+    (hist ? '<div class="history"><h3>سجل المكالمات (' + c.calls.length + ')</h3>' + hist + '</div>' : '');
+
+  el('btnClose').onclick = closeSheet;
+  el('btnCancel').onclick = closeSheet;
+  el('statusGrid').onclick = e => {
+    const b = e.target.closest('button[data-s]'); if (!b) return;
+    ui.sheetStatus = b.dataset.s;
+    renderSheet();
+  };
+  el('noteBox').oninput = e => { ui.sheetNote = e.target.value; };
+  el('btnMic').onclick = toggleRec;
+  el('btnSave').onclick = saveCall;
+  const call = el('btnCall');
+  if (call) call.onclick = () => { setTimeout(() => { const n = el('noteBox'); if (n) n.focus(); }, 400); };
+}
+
+function toggleRec(){
+  if (recording) { stopRec(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { el('micHint').textContent = 'التحويل الصوتي مش متاح في المتصفح ده — اكتب الملاحظة.'; return; }
+  try {
+    recognition = new SR();
+    recognition.lang = 'ar-EG';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    let base = ui.sheetNote ? ui.sheetNote + ' ' : '';
+    recognition.onresult = ev => {
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const r = ev.results[i];
+        if (r.isFinal) base += r[0].transcript + ' ';
+        else interim += r[0].transcript;
+      }
+      ui.sheetNote = (base + interim).trim();
+      const box = el('noteBox');
+      if (box) box.value = ui.sheetNote;
+    };
+    recognition.onerror = ev => {
+      const hint = el('micHint');
+      if (hint) hint.textContent = ev.error === 'not-allowed' ? 'المتصفح رفض المايك — اسمح بالمايك من إعدادات الموقع.' : 'المايك وقف: ' + ev.error;
+      stopRec();
+    };
+    recognition.onend = () => { recording = false; const b = el('btnMic'); if (b) b.classList.remove('rec'); };
+    recognition.start();
+    recording = true;
+    const b = el('btnMic'); if (b) b.classList.add('rec');
+    el('micHint').textContent = 'بيسجل… اتكلم عادي، ودوس تاني لما تخلص.';
+  } catch (e) {
+    el('micHint').textContent = 'مش عارف أشغل المايك: ' + e.message;
+    recording = false;
+  }
+}
+function stopRec(){
+  if (recognition && recording) { try { recognition.stop(); } catch (e) {} }
+  recording = false;
+  const b = el('btnMic'); if (b) b.classList.remove('rec');
+}
+
+function saveCall(){
+  const c = getCustomer(ui.sheetId); if (!c) return;
+  const noteEl = el('noteBox');
+  const note = (noteEl ? noteEl.value : ui.sheetNote || '').trim();
+  if (ui.sheetStatus === c.status && !note) { toast('اختار نتيجة أو اكتب ملاحظة'); return; }
+  c.calls.push({ t: nowIso(), result: ui.sheetStatus, note: note });
+  c.status = ui.sheetStatus;
+  saveState();
+  closeSheet();
+  renderAll();
+  toast('اتسجلت: ' + STATUS[c.status].label);
+}
+
+/* ===== التبويبات ===== */
+function showView(v){
+  ui.view = v;
+  ['list','import','stats','settings'].forEach(k => { el('view-' + k).hidden = (k !== v); });
+  Array.from(el('tabs').children).forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (v === 'stats') renderStats();
+  if (v === 'settings') renderSettings();
+  window.scrollTo(0, 0);
+}
+function renderAll(){ renderChips(); renderList(); if (ui.view === 'stats') renderStats(); }
+
+/* ===== قراءة الملفات ===== */
+function decodeEntities(s){
+  return String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+                  .replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, d) => String.fromCharCode(+d))
+                  .replace(/&amp;/g, '&');
+}
+function decodeText(buf){
+  let t = new TextDecoder('utf-8').decode(buf);
+  if (t.indexOf('\uFFFD') >= 0) {
+    try { t = new TextDecoder('windows-1256').decode(buf); } catch (e) {}
+  }
+  return t.replace(/^\uFEFF/, '');
+}
+function parseDelimited(text){
+  const lines = text.split(/\r\n|\n|\r/).filter(l => l.trim() !== '');
+  if (!lines.length) return [];
+  const head = lines[0];
+  const score = { ',': (head.match(/,/g) || []).length, ';': (head.match(/;/g) || []).length, '\t': (head.match(/\t/g) || []).length };
+  const delim = Object.keys(score).sort((a, b) => score[b] - score[a])[0];
+  return lines.map(line => {
+    const out = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+      else if (ch === delim && !q) { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  });
+}
+async function unzipEntries(buf){
+  const u8 = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('الملف مش ملف إكسل صالح');
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const out = {};
+  for (let i = 0; i < count; i++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const cmtLen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = new TextDecoder('utf-8').decode(u8.subarray(off + 46, off + 46 + nameLen));
+    const lnameLen = dv.getUint16(lho + 26, true);
+    const lextraLen = dv.getUint16(lho + 28, true);
+    const dataStart = lho + 30 + lnameLen + lextraLen;
+    out[name] = { method: method, data: u8.subarray(dataStart, dataStart + compSize) };
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return out;
+}
+async function inflateEntry(entry){
+  if (!entry) return null;
+  if (entry.method === 0) return entry.data;
+  const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function readXlsx(file){
+  const entries = await unzipEntries(await file.arrayBuffer());
+  const dec = new TextDecoder('utf-8');
+  let shared = [];
+  const sharedXml = await inflateEntry(entries['xl/sharedStrings.xml']);
+  if (sharedXml) {
+    const xml = dec.decode(sharedXml);
+    shared = [...xml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m =>
+      decodeEntities([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x => x[1]).join(''))
+    );
+  }
+  const sheetName = Object.keys(entries).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0];
+  if (!sheetName) throw new Error('مفيش شيت جوه الملف');
+  const xml = dec.decode(await inflateEntry(entries[sheetName]));
+  const rows = [];
+  for (const rm of xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+    const cells = [];
+    for (const cm of rm[1].matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const attrs = cm[1] || '', inner = cm[2] || '';
+      const t = (attrs.match(/t="([^"]+)"/) || [])[1];
+      let v = (inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+      if (t === 's' && v != null) v = shared[+v] || '';
+      else if (t === 'inlineStr') v = decodeEntities(((inner.match(/<is>([\s\S]*?)<\/is>/) || [])[1] || '').replace(/<[^>]+>/g, ''));
+      else if (v == null) v = '';
+      else v = decodeEntities(v);
+      const ref = (attrs.match(/r="([A-Z]+)\d+"/) || [])[1];
+      let idx = cells.length;
+      if (ref) { let n = 0; for (const ch of ref) n = n * 26 + (ch.charCodeAt(0) - 64); idx = n - 1; }
+      cells[idx] = String(v);
+    }
+    rows.push(cells.map(x => x == null ? '' : x));
+  }
+  return rows;
+}
+const PHONE_HINT = /(رقم|موبايل|موبيل|هاتف|تليفون|جوال|phone|mobile|tel|number|whats)/i;
+const NAME_HINT = /(اسم|عميل|الاسم|name|customer|client|contact)/i;
+
+function extractCustomers(rows){
+  rows = rows.filter(r => r && r.some(x => String(x).trim() !== ''));
+  if (!rows.length) return [];
+  let headerRow = null, phoneCol = -1, nameCol = -1;
+  const first = rows[0].map(x => String(x));
+  if (first.some(x => PHONE_HINT.test(x) || NAME_HINT.test(x))) {
+    headerRow = first;
+    phoneCol = first.findIndex(x => PHONE_HINT.test(x));
+    nameCol = first.findIndex(x => NAME_HINT.test(x));
+  }
+  const body = headerRow ? rows.slice(1) : rows;
+  if (phoneCol < 0) {
+    const width = Math.max.apply(null, body.map(r => r.length).concat([1]));
+    let best = 0, bestScore = -1;
+    for (let c = 0; c < width; c++) {
+      let s = 0;
+      body.forEach(r => { const n = normalizePhone(r[c]); if (n.valid) s += 2; else if ((r[c] || '').replace(/\D/g, '').length >= 7) s += 1; });
+      if (s > bestScore) { bestScore = s; best = c; }
+    }
+    phoneCol = best;
+  }
+  if (nameCol < 0) {
+    const width = Math.max.apply(null, body.map(r => r.length).concat([1]));
+    let best = -1, bestScore = 0;
+    for (let c = 0; c < width; c++) {
+      if (c === phoneCol) continue;
+      let s = 0;
+      body.forEach(r => { const v = String(r[c] || '').trim(); if (v && /[^\d\s+\-()]/.test(v)) s++; });
+      if (s > bestScore) { bestScore = s; best = c; }
+    }
+    nameCol = best;
+  }
+  return body.map(r => ({
+    name: String((nameCol >= 0 ? r[nameCol] : '') || '').trim(),
+    raw: String(r[phoneCol] == null ? '' : r[phoneCol]).trim()
+  })).filter(x => x.raw !== '');
+}
+
+function importItems(items){
+  const existing = new Set(state.customers.map(c => c.phone).filter(Boolean));
+  const seen = new Set();
+  let added = 0, dup = 0, bad = 0;
+  const badList = [];
+  items.forEach(it => {
+    const n = normalizePhone(it.raw);
+    if (!n.valid) {
+      bad++;
+      if (badList.length < 40) badList.push({ raw: it.raw, name: it.name, reason: n.reason });
+      if (!n.phone) return;
+    }
+    if (n.valid) {
+      if (existing.has(n.phone) || seen.has(n.phone)) { dup++; return; }
+      seen.add(n.phone);
+    }
+    state.customers.push({
+      id: uid(), name: it.name || '', raw: it.raw, phone: n.phone, valid: n.valid,
+      reason: n.reason, status: 'new', calls: []
+    });
+    if (n.valid) existing.add(n.phone);
+    added++;
+  });
+  saveState();
+  renderAll();
+  return { added: added, dup: dup, bad: bad, badList: badList };
+}
+function renderReport(rep){
+  const badHtml = rep.badList.length
+    ? '<div class="badlist">' + rep.badList.map(b =>
+        '<div><span>' + esc(b.raw) + (b.name ? ' — ' + esc(b.name) : '') + '</span><b>' + esc(b.reason) + '</b></div>'
+      ).join('') + '</div>'
+    : '';
+  el('importReport').innerHTML =
+    '<div class="report">' +
+      '<div><b>' + rep.added + '</b><span>اتضاف</span></div>' +
+      '<div><b>' + rep.dup + '</b><span>مكرر</span></div>' +
+      '<div><b>' + rep.bad + '</b><span>رقم غلط</span></div>' +
+    '</div>' +
+    (rep.bad ? '<div class="about" style="margin-top:10px">الأرقام الغلط مش هتتشال — بتظهر في القايمة بعلامة حمرا عشان تعرفها.</div>' : '') +
+    badHtml;
+}
+
+/* ===== التحليل ===== */
+function renderStats(){
+  const all = state.customers;
+  const totalCalls = all.reduce((a, c) => a + c.calls.length, 0);
+  const answeredCalls = all.reduce((a, c) => a + c.calls.filter(x => ['answered','interested','notinterested'].indexOf(x.result) >= 0).length, 0);
+  const rate = totalCalls ? Math.round(answeredCalls / totalCalls * 100) : 0;
+  const interested = all.filter(c => c.status === 'interested').length;
+  const callback = all.filter(c => c.status === 'callback').length;
+  const bad = all.filter(c => !c.valid).length;
+  const called = all.filter(c => c.calls.length).length;
+  const cards = [
+    ['', all.length, 'عميل في القايمة'],
+    ['', called, 'اتصلت بيهم'],
+    ['teal', rate + '%', 'نسبة الرد'],
+    ['teal', interested, 'مهتم'],
+    ['', callback, 'معاودة'],
+    ['red', bad, 'أرقام غلط']
+  ];
+  el('statCards').innerHTML = cards.map(([cls, v, l]) =>
+    '<div class="stat ' + cls + '"><b>' + v + '</b><span>' + l + '</span></div>'
+  ).join('');
+
+  const hours = {};
+  all.forEach(c => c.calls.forEach(x => {
+    const h = new Date(x.t).getHours();
+    if (!hours[h]) hours[h] = { calls: 0, answered: 0 };
+    hours[h].calls++;
+    if (['answered','interested','notinterested'].indexOf(x.result) >= 0) hours[h].answered++;
+  }));
+  const keys = Object.keys(hours).map(Number).sort((a, b) => a - b);
+  if (!keys.length) {
+    el('hourBars').innerHTML = '<div class="empty" style="padding:18px 0">لسه مفيش مكالمات متسجلة.</div>';
+    el('bestTimeHint').textContent = 'بيتحسب من نسبة الرد في كل ساعة.';
+  } else {
+    el('hourBars').innerHTML = keys.map(h => {
+      const d = hours[h];
+      const pct = Math.round(d.answered / d.calls * 100);
+      const ap = h < 12 ? 'ص' : 'م', h12 = h % 12 === 0 ? 12 : h % 12;
+      return '<div class="bar"><span>' + h12 + ' ' + ap + '</span>' +
+        '<span class="track"><span class="fill" style="width:' + Math.max(pct, 3) + '%"></span></span>' +
+        '<b>' + pct + '%</b></div>';
+    }).join('');
+    const ranked = keys.filter(h => hours[h].calls >= 2).sort((a, b) => (hours[b].answered / hours[b].calls) - (hours[a].answered / hours[a].calls));
+    if (ranked.length) {
+      const h = ranked[0], d = hours[h];
+      const ap = h < 12 ? 'ص' : 'م', h12 = h % 12 === 0 ? 12 : h % 12;
+      el('bestTimeHint').textContent = 'أحسن ساعة: ' + h12 + ' ' + ap + ' — نسبة رد ' + Math.round(d.answered / d.calls * 100) + '% من ' + d.calls + ' مكالمة.';
+    } else {
+      el('bestTimeHint').textContent = 'محتاج مكالمتين على الأقل في نفس الساعة عشان نحدد أحسن وقت.';
+    }
+  }
+
+  const hot = all.filter(c => c.status === 'interested');
+  el('hotHint').textContent = hot.length ? 'اللي ردّوا وقالوا مهتم — ' + hot.length + ' عميل.' : 'لسه محدش قال مهتم.';
+  el('hotList').innerHTML = hot.length ? hot.map(c =>
+    '<button class="cust" data-id="' + c.id + '">' +
+      '<span class="avatar">' + esc(initials(c.name)) + '</span>' +
+      '<span class="cust-main"><span class="cust-name">' + esc(c.name || 'بدون اسم') + '</span>' +
+      '<span class="cust-num">' + esc(c.phone) + '</span>' +
+      '<span class="cust-sub">' + esc((c.calls[c.calls.length - 1] || {}).note || 'مهتم') + '</span></span>' +
+      '<span class="pill interested">مهتم</span></button>'
+  ).join('') : '<div class="empty" style="padding:16px 0">مفيش عملاء مهتمين لسه.</div>';
+
+  const withCalls = all.filter(c => c.calls.length).sort((a, b) =>
+    new Date(b.calls[b.calls.length - 1].t) - new Date(a.calls[a.calls.length - 1].t));
+  el('summaryList').innerHTML = withCalls.length ? withCalls.map(c => {
+    const last = c.calls[c.calls.length - 1];
+    return '<button class="cust" data-id="' + c.id + '">' +
+      '<span class="avatar">' + esc(initials(c.name)) + '</span>' +
+      '<span class="cust-main"><span class="cust-name">' + esc(c.name || 'بدون اسم') + '</span>' +
+      '<span class="cust-sub">' + c.calls.length + ' مكالمة · آخرها ' + fmtShort(last.t) + (last.note ? ' · ' + esc(last.note) : '') + '</span></span>' +
+      '<span class="pill ' + STATUS[c.status].cls + '">' + STATUS[c.status].label + '</span></button>';
+  }).join('') : '<div class="empty" style="padding:16px 0">لسه مفيش مكالمات.</div>';
+}
+function exportCsv(){
+  const rows = [['الاسم','الرقم','الحالة','عدد المكالمات','آخر مكالمة','آخر ملاحظة']];
+  state.customers.forEach(c => {
+    const last = c.calls[c.calls.length - 1];
+    rows.push([c.name || '', c.phone || c.raw || '', c.valid ? STATUS[c.status].label : 'رقم غلط',
+      c.calls.length, last ? fmtShort(last.t) : '', last ? (last.note || '') : '']);
+  });
+  const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  download('نتائج-المكالمات.csv', csv, 'text/csv;charset=utf-8');
+}
+function download(name, text, type){
+  try {
+    const blob = new Blob([text], { type: type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    toast('اتنزل الملف');
+  } catch (e) { toast('التنزيل مش متاح هنا'); }
+}
+
+/* ===== الإعدادات ===== */
+function renderSettings(){
+  const n = state.customers.length;
+  const calls = state.customers.reduce((a, c) => a + c.calls.length, 0);
+  el('dataCount').textContent = n + ' عميل و ' + calls + ' مكالمة متسجلة' + (state.demo ? ' — فيهم بيانات تجريبية.' : '.');
+}
+function backup(){
+  download('نسخة-مكالمات-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(state, null, 1), 'application/json');
+}
+function restore(file){
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(String(r.result));
+      if (!d || d.v !== 1 || !Array.isArray(d.customers)) throw new Error('ملف مش صح');
+      state = d; saveState(); renderAll(); renderSettings();
+      toast('رجعت النسخة: ' + d.customers.length + ' عميل');
+    } catch (e) { toast('الملف مش نسخة صالحة'); }
+  };
+  r.readAsText(file);
+}
+
+/* ===== التشغيل ===== */
+function bind(){
+  el('q').addEventListener('input', e => { ui.q = e.target.value; renderList(); });
+  el('chips').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    ui.filter = b.dataset.f; renderChips(); renderList();
+  });
+  document.addEventListener('click', e => {
+    const row = e.target.closest('.cust');
+    if (row && row.dataset.id) openSheet(row.dataset.id);
+  });
+  el('tabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-view]'); if (b) showView(b.dataset.view);
+  });
+  el('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+  el('fileInput').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      let rows;
+      if (/\.xlsx$/i.test(f.name)) rows = await readXlsx(f);
+      else rows = parseDelimited(decodeText(await f.arrayBuffer()));
+      const items = extractCustomers(rows);
+      if (!items.length) { toast('مفيش أرقام في الملف'); return; }
+      renderReport(importItems(items));
+      toast('اتقرأ ' + items.length + ' سطر');
+    } catch (err) {
+      el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">مش عارف أقرا الملف: ' + esc(err.message) + '<br>حوّله CSV من إكسل وجرب تاني.</div>';
+    }
+    e.target.value = '';
+  });
+  el('btnPaste').addEventListener('click', () => {
+    const text = el('pasteBox').value.trim();
+    if (!text) { toast('الصق أرقام الأول'); return; }
+    const rows = parseDelimited(text);
+    const items = extractCustomers(rows);
+    if (!items.length) { toast('مفيش أرقام في النص'); return; }
+    renderReport(importItems(items));
+    el('pasteBox').value = '';
+    toast('اتضافوا للقايمة');
+  });
+  el('btnBackup').addEventListener('click', backup);
+  el('restoreInput').addEventListener('change', e => { const f = e.target.files[0]; if (f) restore(f); e.target.value = ''; });
+  el('btnExportCsv').addEventListener('click', exportCsv);
+  el('btnResetDemo').addEventListener('click', () => {
+    if (!confirm('هيتمسح كل العملاء والمكالمات وترجع البيانات التجريبية. متأكد؟')) return;
+    state = demoState(); saveState(); renderAll(); renderSettings(); showView('list'); toast('رجعت البيانات التجريبية');
+  });
+  el('btnWipe').addEventListener('click', () => {
+    if (!confirm('هيتمسح كل حاجة خالص. متأكد؟')) return;
+    state = { v: 1, demo: false, customers: [], createdAt: nowIso() };
+    saveState(); renderAll(); renderSettings(); showView('list'); toast('اتمسح كله');
+  });
+}
+function boot(){
+  state = loadState();
+  if (!state) { state = demoState(); saveState(); }
+  if (!store.ok) el('storageWarn').hidden = false;
+  el('topWho').innerHTML = fmtDate(nowIso());
+  bind();
+  renderAll();
+  renderSettings();
+  const h = (location.hash || '').replace('#', '');
+  if (['list', 'import', 'stats', 'settings'].indexOf(h) >= 0) showView(h);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+boot();
+
+</script>
+</body>
+</html>
