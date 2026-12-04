@@ -516,7 +516,8 @@ function renderList(){
       ? '<span class="pill ' + STATUS[c.status].cls + '">' + STATUS[c.status].label + '</span>'
       : '<span class="pill bad">رقم غلط</span>';
     const sub = c.valid
-      ? (s.n ? 'آخر مكالمة: ' + fmtShort(s.last.t) + ' — ' + STATUS[s.last.result].label + (s.last.note ? ' · ' + s.last.note : '') : 'لسه ما اتصلتش')
+      ? (c.comment ? 'كومنت: ' + c.comment
+        : (s.n ? 'آخر مكالمة: ' + fmtShort(s.last.t) + ' — ' + STATUS[s.last.result].label + (s.last.note ? ' · ' + s.last.note : '') : 'لسه ما اتصلتش'))
       : ('مش هينفع يتصل: ' + c.reason);
     return '<button class="cust" data-id="' + c.id + '">' +
       '<span class="avatar">' + esc(initials(c.name)) + '</span>' +
@@ -529,8 +530,6 @@ function renderList(){
 }
 
 /* ===== شيت المكالمة ===== */
-let recognition = null, recording = false;
-
 function openSheet(id){
   const c = getCustomer(id); if (!c) return;
   ui.sheetId = id;
@@ -569,14 +568,20 @@ function renderSheet(){
       : '<div class="warn" style="margin:0 0 12px">الرقم ده مش صالح للاتصال: ' + esc(c.reason) + '</div>') +
     '<div class="lbl">نتيجة المكالمة</div>' +
     '<div class="status-grid" id="statusGrid">' + statusBtns + '</div>' +
-    '<div class="lbl">ملاحظة</div>' +
+    '<div class="lbl">ملاحظة المكالمة</div>' +
     '<div class="noterow">' +
       '<textarea id="noteBox" placeholder="اكتب ملاحظة، أو دوس المايك واتكلم">' + esc(ui.sheetNote) + '</textarea>' +
       '<button class="mic" id="btnMic" aria-label="ملاحظة صوتية"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
     '</div>' +
     '<div class="mic-hint" id="micHint">المايك بيحوّل كلامك لنص (كروم على أندرويد).</div>' +
+    '<div class="lbl">كومنت</div>' +
+    '<div class="noterow">' +
+      '<textarea id="commentBox" placeholder="أي حاجة تتقال عن العميل تتكتب هنا" style="min-height:72px">' + esc(c.comment || '') + '</textarea>' +
+      '<button class="mic" id="btnMic2" aria-label="كومنت صوتي"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
+    '</div>' +
+    '<div class="mic-hint" id="micHint2">نفس المايك، بيتكتب في الكومنت.</div>' +
     '<div class="sheet-actions">' +
-      '<button class="btn primary" id="btnSave">حفظ المكالمة</button>' +
+      '<button class="btn primary" id="btnSave">حفظ</button>' +
       '<button class="btn ghost" id="btnCancel">إلغاء</button>' +
     '</div>' +
     (hist ? '<div class="history"><h3>سجل المكالمات (' + c.calls.length + ')</h3>' + hist + '</div>' : '');
@@ -586,25 +591,29 @@ function renderSheet(){
   el('statusGrid').onclick = e => {
     const b = e.target.closest('button[data-s]'); if (!b) return;
     ui.sheetStatus = b.dataset.s;
-    renderSheet();
+    Array.prototype.forEach.call(el('statusGrid').children, function (x) {
+      x.classList.toggle('on', x.dataset.s === ui.sheetStatus);
+    });
   };
-  el('noteBox').oninput = e => { ui.sheetNote = e.target.value; };
   el('btnMic').onclick = toggleRec;
+  el('btnMic2').onclick = toggleRec2;
   el('btnSave').onclick = saveCall;
   const call = el('btnCall');
   if (call) call.onclick = () => { setTimeout(() => { const n = el('noteBox'); if (n) n.focus(); }, 400); };
 }
 
-function toggleRec(){
-  if (recording) { stopRec(); return; }
+let recognition = null, recording = null;
+
+function startRec(boxId, hintId, btnId, kind){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { el('micHint').textContent = 'التحويل الصوتي مش متاح في المتصفح ده — اكتب الملاحظة.'; return; }
+  const hint = el(hintId), btn = el(btnId), box = el(boxId);
+  if (!SR) { if (hint) hint.textContent = 'التحويل الصوتي مش متاح في المتصفح ده — اكتب عادي.'; return; }
   try {
     recognition = new SR();
     recognition.lang = 'ar-EG';
     recognition.continuous = true;
     recognition.interimResults = true;
-    let base = ui.sheetNote ? ui.sheetNote + ' ' : '';
+    let base = (box && box.value ? box.value.trim() + ' ' : '');
     recognition.onresult = ev => {
       let interim = '';
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -612,42 +621,55 @@ function toggleRec(){
         if (r.isFinal) base += r[0].transcript + ' ';
         else interim += r[0].transcript;
       }
-      ui.sheetNote = (base + interim).trim();
-      const box = el('noteBox');
-      if (box) box.value = ui.sheetNote;
+      if (box) box.value = (base + interim).trim();
     };
     recognition.onerror = ev => {
-      const hint = el('micHint');
       if (hint) hint.textContent = ev.error === 'not-allowed' ? 'المتصفح رفض المايك — اسمح بالمايك من إعدادات الموقع.' : 'المايك وقف: ' + ev.error;
       stopRec();
     };
-    recognition.onend = () => { recording = false; const b = el('btnMic'); if (b) b.classList.remove('rec'); };
+    recognition.onend = () => { recording = null; const b = el(btnId); if (b) b.classList.remove('rec'); };
     recognition.start();
-    recording = true;
-    const b = el('btnMic'); if (b) b.classList.add('rec');
-    el('micHint').textContent = 'بيسجل… اتكلم عادي، ودوس تاني لما تخلص.';
+    recording = kind;
+    if (btn) btn.classList.add('rec');
+    if (hint) hint.textContent = 'بيسجل… اتكلم عادي، ودوس تاني لما تخلص.';
   } catch (e) {
-    el('micHint').textContent = 'مش عارف أشغل المايك: ' + e.message;
-    recording = false;
+    if (hint) hint.textContent = 'مش عارف أشغل المايك: ' + e.message;
+    recording = null;
   }
 }
 function stopRec(){
   if (recognition && recording) { try { recognition.stop(); } catch (e) {} }
-  recording = false;
-  const b = el('btnMic'); if (b) b.classList.remove('rec');
+  recording = null;
+  ['btnMic', 'btnMic2'].forEach(function (id) { const b = el(id); if (b) b.classList.remove('rec'); });
+}
+function toggleRec(){
+  if (recording === 'note') { stopRec(); return; }
+  stopRec();
+  startRec('noteBox', 'micHint', 'btnMic', 'note');
+}
+function toggleRec2(){
+  if (recording === 'comment') { stopRec(); return; }
+  stopRec();
+  startRec('commentBox', 'micHint2', 'btnMic2', 'comment');
 }
 
 function saveCall(){
   const c = getCustomer(ui.sheetId); if (!c) return;
-  const noteEl = el('noteBox');
-  const note = (noteEl ? noteEl.value : ui.sheetNote || '').trim();
-  if (ui.sheetStatus === c.status && !note) { toast('اختار نتيجة أو اكتب ملاحظة'); return; }
-  c.calls.push({ t: nowIso(), result: ui.sheetStatus, note: note });
-  c.status = ui.sheetStatus;
+  const noteEl = el('noteBox'), comEl = el('commentBox');
+  const note = (noteEl ? noteEl.value : '').trim();
+  const comment = (comEl ? comEl.value : '').trim();
+  const statusChanged = ui.sheetStatus !== c.status;
+  const commentChanged = comment !== (c.comment || '');
+  if (!statusChanged && !note && !commentChanged) { toast('اختار نتيجة أو اكتب ملاحظة أو كومنت'); return; }
+  if (statusChanged || note) {
+    c.calls.push({ t: nowIso(), result: ui.sheetStatus, note: note });
+    c.status = ui.sheetStatus;
+  }
+  c.comment = comment;
   saveState();
   closeSheet();
   renderAll();
-  toast('اتسجلت: ' + STATUS[c.status].label);
+  toast(commentChanged && !statusChanged && !note ? 'اتحفظ الكومنت' : 'اتسجلت: ' + STATUS[c.status].label);
 }
 
 /* ===== التبويبات ===== */
@@ -912,16 +934,16 @@ function renderStats(){
     return '<button class="cust" data-id="' + c.id + '">' +
       '<span class="avatar">' + esc(initials(c.name)) + '</span>' +
       '<span class="cust-main"><span class="cust-name">' + esc(c.name || 'بدون اسم') + '</span>' +
-      '<span class="cust-sub">' + c.calls.length + ' مكالمة · آخرها ' + fmtShort(last.t) + (last.note ? ' · ' + esc(last.note) : '') + '</span></span>' +
+      '<span class="cust-sub">' + c.calls.length + ' مكالمة · آخرها ' + fmtShort(last.t) + (c.comment ? ' · كومنت: ' + esc(c.comment) : (last.note ? ' · ' + esc(last.note) : '')) + '</span></span>' +
       '<span class="pill ' + STATUS[c.status].cls + '">' + STATUS[c.status].label + '</span></button>';
   }).join('') : '<div class="empty" style="padding:16px 0">لسه مفيش مكالمات.</div>';
 }
 function exportCsv(){
-  const rows = [['الاسم','الرقم','الحالة','عدد المكالمات','آخر مكالمة','آخر ملاحظة']];
+  const rows = [['الاسم','الرقم','الحالة','عدد المكالمات','تاريخ آخر مكالمة','كومنت']];
   state.customers.forEach(c => {
     const last = c.calls[c.calls.length - 1];
     rows.push([c.name || '', c.phone || c.raw || '', c.valid ? STATUS[c.status].label : 'رقم غلط',
-      c.calls.length, last ? fmtShort(last.t) : '', last ? (last.note || '') : '']);
+      c.calls.length, last ? fmtShort(last.t) : '', c.comment || (last ? (last.note || '') : '')]);
   });
   const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
   download('نتائج-المكالمات.csv', csv, 'text/csv;charset=utf-8');
