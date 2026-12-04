@@ -817,13 +817,27 @@ function extractCustomers(rows){
     }
     nameCol = best;
   }
-  return body.map(r => ({
+  const items = body.map(r => ({
     name: String((nameCol >= 0 ? r[nameCol] : '') || '').trim(),
     raw: String(r[phoneCol] == null ? '' : r[phoneCol]).trim()
   })).filter(x => x.raw !== '');
+  const width = Math.max.apply(null, [1, headerRow ? headerRow.length : 0].concat(body.map(r => r.length)));
+  const meta = {
+    headers: headerRow ? Array.from({ length: width }, function (_, i) { return String(headerRow[i] == null ? '' : headerRow[i]); }) : null,
+    rows: body.map(function (r) {
+      const a = [];
+      for (let i = 0; i < width; i++) a.push(String(r[i] == null ? '' : r[i]));
+      return a;
+    }),
+    phoneCol: phoneCol,
+    nameCol: nameCol,
+    importedAt: nowIso()
+  };
+  return { items: items, meta: meta };
 }
 
-function importItems(items){
+function importItems(items, meta){
+  if (meta) state.sheet = meta;
   const existing = new Set(state.customers.map(c => c.phone).filter(Boolean));
   const seen = new Set();
   let added = 0, dup = 0, bad = 0;
@@ -939,13 +953,53 @@ function renderStats(){
   }).join('') : '<div class="empty" style="padding:16px 0">لسه مفيش مكالمات.</div>';
 }
 function exportCsv(){
-  const rows = [['الاسم','الرقم','الحالة','عدد المكالمات','تاريخ آخر مكالمة','كومنت']];
-  state.customers.forEach(c => {
-    const last = c.calls[c.calls.length - 1];
-    rows.push([c.name || '', c.phone || c.raw || '', c.valid ? STATUS[c.status].label : 'رقم غلط',
-      c.calls.length, last ? fmtShort(last.t) : '', c.comment || (last ? (last.note || '') : '')]);
+  const sh = state.sheet;
+  const byPhone = {};
+  state.customers.forEach(function (c) { if (c.phone && !byPhone[c.phone]) byPhone[c.phone] = c; });
+  let headers, rows;
+  if (sh && sh.rows && sh.rows.length) {
+    const width = sh.width || Math.max.apply(null, [1].concat(sh.rows.map(function (r) { return r.length; })));
+    headers = sh.headers ? sh.headers.slice(0, width) : null;
+    if (!headers) headers = [];
+    for (let i = headers.length; i < width; i++) headers.push('عمود ' + (i + 1));
+    rows = sh.rows.map(function (r) {
+      const a = r.slice(0, width);
+      while (a.length < width) a.push('');
+      return a;
+    });
+  } else {
+    headers = ['الاسم', 'الرقم'];
+    rows = state.customers.map(function (c) { return [c.name || '', c.phone || c.raw || '']; });
+  }
+  const used = {};
+  const out = [];
+  rows.forEach(function (r) {
+    const c = sh && sh.phoneCol != null ? byPhone[normalizePhone(r[sh.phoneCol]).phone] : null;
+    if (c) used[c.id] = true;
+    const last = c && c.calls.length ? c.calls[c.calls.length - 1].t : '';
+    out.push(r.concat([
+      c ? (c.comment || '') : '',
+      c ? (c.valid ? STATUS[c.status].label : 'رقم غلط') : '',
+      last ? fmtShort(last) : ''
+    ]));
   });
-  const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  state.customers.forEach(function (c) {
+    if (used[c.id]) return;
+    const row = [];
+    for (let i = 0; i < headers.length; i++) row.push('');
+    if (sh) {
+      if (sh.nameCol >= 0) row[sh.nameCol] = c.name || '';
+      if (sh.phoneCol >= 0) row[sh.phoneCol] = c.phone || c.raw || '';
+    } else {
+      row[0] = c.name || ''; row[1] = c.phone || c.raw || '';
+    }
+    const last = c.calls.length ? c.calls[c.calls.length - 1].t : '';
+    out.push(row.concat([c.comment || '', c.valid ? STATUS[c.status].label : 'رقم غلط', last ? fmtShort(last) : '']));
+  });
+  const all = [headers.concat(['كومنت', 'الحالة', 'تاريخ آخر مكالمة'])].concat(out);
+  const csv = '\uFEFF' + all.map(function (r) {
+    return r.map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(',');
+  }).join('\r\n');
   download('نتائج-المكالمات.csv', csv, 'text/csv;charset=utf-8');
 }
 function download(name, text, type){
@@ -964,7 +1018,10 @@ function download(name, text, type){
 function renderSettings(){
   const n = state.customers.length;
   const calls = state.customers.reduce((a, c) => a + c.calls.length, 0);
-  el('dataCount').textContent = n + ' عميل و ' + calls + ' مكالمة متسجلة' + (state.demo ? ' — فيهم بيانات تجريبية.' : '.');
+  const sh = state.sheet;
+  el('dataCount').textContent = n + ' عميل و ' + calls + ' مكالمة متسجلة'
+    + (sh && sh.rows ? ' — الشيت المرفوع: ' + sh.rows.length + ' صف و ' + (sh.headers ? sh.headers.length : sh.width) + ' عمود.' : '')
+    + (state.demo ? ' فيهم بيانات تجريبية.' : '');
 }
 function backup(){
   download('نسخة-مكالمات-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(state, null, 1), 'application/json');
@@ -1003,10 +1060,10 @@ function bind(){
       let rows;
       if (/\.xlsx$/i.test(f.name)) rows = await readXlsx(f);
       else rows = parseDelimited(decodeText(await f.arrayBuffer()));
-      const items = extractCustomers(rows);
-      if (!items.length) { toast('مفيش أرقام في الملف'); return; }
-      renderReport(importItems(items));
-      toast('اتقرأ ' + items.length + ' سطر');
+      const res = extractCustomers(rows);
+      if (!res.items.length) { toast('مفيش أرقام في الملف'); return; }
+      renderReport(importItems(res.items, res.meta));
+      toast('اتقرأ ' + res.items.length + ' سطر');
     } catch (err) {
       el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">مش عارف أقرا الملف: ' + esc(err.message) + '<br>حوّله CSV من إكسل وجرب تاني.</div>';
     }
@@ -1016,9 +1073,9 @@ function bind(){
     const text = el('pasteBox').value.trim();
     if (!text) { toast('الصق أرقام الأول'); return; }
     const rows = parseDelimited(text);
-    const items = extractCustomers(rows);
-    if (!items.length) { toast('مفيش أرقام في النص'); return; }
-    renderReport(importItems(items));
+    const res = extractCustomers(rows);
+    if (!res.items.length) { toast('مفيش أرقام في النص'); return; }
+    renderReport(importItems(res.items, res.meta));
     el('pasteBox').value = '';
     toast('اتضافوا للقايمة');
   });
