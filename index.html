@@ -1604,6 +1604,11 @@ async function updateExportNote(force) {
   n.hidden = ok;
   n.textContent = ok ? '' : 'الملف الأصلي للشيت ده مش محفوظ على الجهاز ده، فمش هقدر أرجّع نفس الملف بتنسيقه. لو رفعت الإكسل الأصلي مرة من «رفع شيت» هيتحفظ مع الشيت وبعدها التنزيل بيشتغل على طول.';
 }
+function fmtFull(t) {
+  const d = new Date(t); if (isNaN(d)) return '';
+  const p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
 async function exportXlsx() {
   const sh = state.sheet;
   toast('بجهّز الشيت...');
@@ -1635,7 +1640,7 @@ async function exportXlsx() {
     const byPhone = {};
     state.customers.forEach(function (c) { if (c.phone && !byPhone[c.phone]) byPhone[c.phone] = c; });
     const sheetPaths = Object.keys(entries).filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).sort();
-    const extras = ['كومنت'];
+    let extras = [];
     let matched = 0, skipped = 0;
     for (let si = 0; si < sheetPaths.length; si++) {
       const path = sheetPaths[si];
@@ -1650,6 +1655,7 @@ async function exportXlsx() {
       const bodyRows = det.hasHeader ? rows.slice(det.headerIdx + 1) : rows;
       const phoneVals = det.phoneCol < 0 ? 0 : bodyRows.filter(function (r) { return normalizePhone(r.cells[det.phoneCol]).valid; }).length;
       if (!phoneVals) { skipped++; continue; }
+      extras = ['كومنت', 'نتيجة آخر مكالمة', 'عدد المكالمات', 'تاريخ آخر مكالمة'].concat(det.nameCol < 0 ? ['الاسم'] : []);
       let maxCol = 0;
       rows.forEach(function (r) { if (r.cells.length > maxCol) maxCol = r.cells.length; });
       const startCol = maxCol;
@@ -1669,9 +1675,21 @@ async function exportXlsx() {
         } else {
           const phone = normalizePhone(row.cells[det.phoneCol]).phone;
           const c = byPhone[phone];
-          if (c) {
+          if (c && (c.calls.length || String(c.comment || '').trim())) {
             matched++;
-            add = '<c r="' + colLetter(startCol) + row.r + '" t="inlineStr"><is><t>' + escXml(c.comment || '') + '</t></is></c>';
+            const last = c.calls.length ? c.calls[c.calls.length - 1] : null;
+            const lab = function (k) { return STATUS[k] ? STATUS[k].label : String(k || ''); };
+            const bits = [];
+            if (String(c.comment || '').trim()) bits.push(String(c.comment).trim());
+            c.calls.forEach(function (x) { if (x.note) bits.push(fmtFull(x.t) + ' (' + lab(x.result) + '): ' + x.note); });
+            const vals = [bits.join(' | '), last ? lab(last.result) : '', c.calls.length, last ? fmtFull(last.t) : ''].concat(det.nameCol < 0 ? [c.name || ''] : []);
+            vals.forEach(function (v, k) {
+              if (v === '' || v == null) return;
+              const ref = colLetter(startCol + k) + row.r;
+              add += typeof v === 'number'
+                ? '<c r="' + ref + '"><v>' + v + '</v></c>'
+                : '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + escXml(v) + '</t></is></c>';
+            });
           }
         }
         if (!add) return null;
