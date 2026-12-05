@@ -305,6 +305,7 @@ textarea:focus{border-color:var(--teal);background:#fff}
       <h2>ملخص العملاء اللي اتصلت بيهم</h2>
       <div class="list" id="summaryList"></div>
       <div class="sheet-actions"><button class="btn primary wide" id="btnExportXlsx">نزّل الشيت بالكومنت (XLSX)</button></div>
+      <div class="about" id="exportNote" hidden style="margin-top:8px"></div>
       <div class="about" style="margin-top:8px">ده نفس ملف الإكسل اللي اترفع: كل الصفحات زي ما هي، بنفس الصفوف والصيغ والتنسيق، وزيادة عمود واحد في الآخر: كومنت، في كل صفحة فيها أرقام عملاء. الصفحات اللي مش بيانات (ملخص أو تعليمات أو فاضية) بتفضل زي ما هي. الحالة وتاريخ آخر مكالمة بيفضلوا جوه التطبيق.</div>
       <div class="sheet-actions"><button class="btn ghost wide" id="btnExportCsv">نزّل CSV — ملف مختلف، مش نفس الشيت</button></div>
     </div>
@@ -1316,6 +1317,7 @@ function renderReport(rep){
 /* ===== التحليل ===== */
 function renderStats(){
   const all = state.customers;
+  updateExportNote();
   const totalCalls = all.reduce((a, c) => a + c.calls.length, 0);
   const answeredCalls = all.reduce((a, c) => a + c.calls.filter(x => ANSWERED_SET.indexOf(x.result) >= 0).length, 0);
   const rate = totalCalls ? Math.round(answeredCalls / totalCalls * 100) : 0;
@@ -1578,6 +1580,30 @@ function detectGridColumns(grid) {
 function escXml(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+async function hasOrigBytes() {
+  if (origBuf) return true;
+  const sh = state && state.sheet;
+  if ((sh && sh.fileB64) || sheetB64) return true;
+  if (!state || !state.id) return false;
+  const has = async function (k) {
+    try {
+      const db = await idbOpen();
+      return await new Promise(function (res) {
+        const rq = db.transaction('f').objectStore('f').count(k);
+        rq.onsuccess = function () { res(rq.result > 0); }; rq.onerror = function () { res(false); };
+      });
+    } catch (e) { return false; }
+  };
+  if (await has('orig:' + state.id)) return true;
+  if (lib.legacyId === state.id && await has('orig')) return true;
+  return false;
+}
+async function updateExportNote(force) {
+  const n = el('exportNote'); if (!n) return;
+  const ok = force ? false : await hasOrigBytes();
+  n.hidden = ok;
+  n.textContent = ok ? '' : 'الملف الأصلي للشيت ده مش محفوظ على الجهاز ده، فمش هقدر أرجّع نفس الملف بتنسيقه. لو رفعت الإكسل الأصلي مرة من «رفع شيت» هيتحفظ مع الشيت وبعدها التنزيل بيشتغل على طول.';
+}
 async function exportXlsx() {
   const sh = state.sheet;
   toast('بجهّز الشيت...');
@@ -1590,7 +1616,8 @@ async function exportXlsx() {
     }
     if (!bytes) bytes = await idbGet('orig:' + state.id);
     if (!bytes && state.id && lib.legacyId === state.id) bytes = await idbGet('orig');
-    if (!bytes) { toast('ارفع شيت إكسل الأول عشان التصدير يرجّع نفس الملف'); return; }
+    if (!bytes) { updateExportNote(true); return; }
+    updateExportNote();
     if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
     const entries = await unzipEntries(bytes.buffer);
     const dec = new TextDecoder('utf-8');
@@ -1806,6 +1833,7 @@ function bind(){
       if (bestMeta) {
         origBuf = new Uint8Array(buf);
         bestMeta.hasOrig = await idbPut('orig:' + state.id, origBuf);
+        try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
         state.sheet = bestMeta;
         saveState();
         renderAll();
