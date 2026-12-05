@@ -733,7 +733,7 @@ function counts(){
   c.bad = 0;
   state.customers.forEach(x => {
     if (!x.valid) c.bad++;
-    c[x.status] = (c[x.status] || 0) + 1;
+    if (x.valid || x.status !== 'new') c[x.status] = (c[x.status] || 0) + 1;
   });
   return c;
 }
