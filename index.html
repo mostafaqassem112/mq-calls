@@ -67,6 +67,8 @@ main{padding:14px 18px 0}
 .qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .qgrid button{min-height:52px;border-radius:12px;border:1px solid var(--hair);background:#fff;font-weight:600;font-size:14px;color:var(--ink2)}
 .qgrid button:active{background:var(--sand)}
+.qgrid,.status-grid{direction:ltr}
+.qgrid button,.status-grid button{direction:rtl}
 .qmore{border:0;background:none;color:var(--teal-ink);font-size:13px;font-weight:600;padding:8px}
 .qlabel{font-size:12px;color:var(--ink3);text-align:center;margin-top:-4px}
 .cust-wrap{display:flex;gap:8px;align-items:stretch}
@@ -159,6 +161,9 @@ textarea:focus{border-color:var(--teal);background:#fff}
 .status-grid button.on[data-s="interested"]{background:var(--teal)}
 .status-grid button.on[data-s="notinterested"]{background:#8a8486}
 .status-grid button.on[data-s="callback"]{background:var(--ochre)}
+.status-grid button.on[data-s="alreadysub"]{background:var(--teal)}
+.status-grid button.on[data-s="subscribed"]{background:var(--teal)}
+.status-grid button.on[data-s="wrong"]{background:var(--red)}
 .noterow{display:flex;gap:8px;align-items:flex-start}
 .noterow textarea{flex:1;min-height:84px}
 .mic{width:56px;height:56px;border-radius:14px;border:1px solid var(--hair);background:#fff;display:grid;place-items:center;flex:none}
@@ -485,14 +490,18 @@ function friendlyReadError(err, name){
 
 const STATUS = {
   new:          { label: 'لم يتصل',  cls: 'new' },
-  answered:     { label: 'رد',       cls: 'answered' },
+  answered:     { label: 'رد (قديم)', cls: 'answered' },
   noanswer:     { label: 'ماردش',    cls: 'noanswer' },
   interested:   { label: 'مهتم',     cls: 'interested' },
   notinterested:{ label: 'مش مهتم',  cls: 'notinterested' },
   callback:     { label: 'معاودة',   cls: 'callback' },
+  alreadysub:   { label: 'مشترك بالفعل', cls: 'interested' },
+  subscribed:   { label: 'تم الاشتراك', cls: 'interested' },
   wrong:        { label: 'رقم غلط',  cls: 'noanswer' }
 };
-const STATUS_ORDER = ['new','answered','noanswer','interested','notinterested','callback'];
+const STATUS_ORDER = ['new','noanswer','interested','notinterested','callback','alreadysub','subscribed','answered'];
+const BTN_ORDER = ['noanswer','interested','notinterested','callback','alreadysub','subscribed','wrong'];
+const ANSWERED_SET = ['answered','interested','notinterested','alreadysub','subscribed'];
 const store = { ok: true };
 let state = null;
 let ui = { view: 'list', filter: 'new', q: '', sheetId: null, sheetStatus: null, sheetNote: '' };
@@ -722,7 +731,7 @@ function toast(msg){
 function getCustomer(id){ return state.customers.find(c => c.id === id); }
 function callStats(c){
   const n = c.calls.length;
-  const answered = c.calls.filter(x => x.result === 'answered' || x.result === 'interested' || x.result === 'notinterested').length;
+  const answered = c.calls.filter(x => ANSWERED_SET.indexOf(x.result) >= 0).length;
   return { n: n, answered: answered, last: c.calls.length ? c.calls[c.calls.length - 1] : null };
 }
 
@@ -733,13 +742,13 @@ function counts(){
   c.bad = 0;
   state.customers.forEach(x => {
     if (!x.valid) c.bad++;
-    if (x.valid || x.status !== 'new') c[x.status] = (c[x.status] || 0) + 1;
+    else c[x.status] = (c[x.status] || 0) + 1;
   });
   return c;
 }
 function renderChips(){
   const c = counts();
-  const items = [['all', 'الكل', c.all]].concat(STATUS_ORDER.map(s => [s, STATUS[s].label, c[s] || 0]));
+  const items = [['all', 'الكل', c.all]].concat(STATUS_ORDER.filter(s => s !== 'answered' || c.answered > 0 || ui.filter === 'answered').map(s => [s, STATUS[s].label, c[s] || 0]));
   items.push(['bad', 'أرقام غلط', c.bad]);
   el('chips').innerHTML = items.map(([k, label, n]) =>
     '<button class="chip' + (ui.filter === k ? ' on' : '') + '" data-f="' + k + '">' + label +
@@ -751,7 +760,7 @@ function filteredCustomers(){
   return state.customers.filter(c => {
     if (ui.filter === 'bad' && c.valid) return false;
     if (ui.filter === 'new' && !c.valid) return false;
-    if (ui.filter !== 'all' && ui.filter !== 'bad' && c.status !== ui.filter) return false;
+    if (ui.filter !== 'all' && ui.filter !== 'bad' && (!c.valid || c.status !== ui.filter)) return false;
     if (!q) return true;
     return (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.raw || '').includes(q);
   });
@@ -785,9 +794,9 @@ function renderList(){
       : ('مش هينفع يتصل: ' + c.reason);
     const num = c.phone || c.raw || '';
     if (ui.filter === 'new' && c.valid) {
-      const qbtns = STATUS_ORDER.filter(function (k) { return k !== 'new'; }).map(function (k) {
+      const qbtns = BTN_ORDER.map(function (k) {
         return '<button data-qrec="' + k + '" data-id="' + c.id + '">' + STATUS[k].label + '</button>';
-      }).join('') + '<button data-qrec="wrong" data-id="' + c.id + '">' + STATUS.wrong.label + '</button>';
+      }).join('');
       return '<div class="qcard">' +
         '<div class="qname">' + esc(c.name || 'بدون اسم') + '</div>' +
         '<div class="qnumrow"><div class="qnum">' + esc(num) + '</div><button class="qcopy-s" data-copy="' + esc(num) + '" aria-label="انسخ الرقم">نسخ</button></div>' +
@@ -840,9 +849,9 @@ function renderSheet(){
     '<div class="hrow"><span class="when">' + fmtShort(x.t) + '</span>' +
     '<span>' + STATUS[x.result].label + (x.note ? ' — <span class="note">' + esc(x.note) + '</span>' : '') + '</span></div>'
   ).join('');
-  const statusBtns = STATUS_ORDER.map(s =>
+  const statusBtns = BTN_ORDER.map(s =>
     '<button data-s="' + s + '" class="' + (ui.sheetStatus === s ? 'on' : '') + '">' + STATUS[s].label + '</button>'
-  ).join('') + '<button data-s="wrong" class="' + (ui.sheetStatus === 'wrong' ? 'on' : '') + '">' + STATUS.wrong.label + '</button>';
+  ).join('');
   el('sheetInner').innerHTML =
     '<div class="sheet-head">' +
       '<div><h2>' + esc(c.name || 'بدون اسم') + '</h2>' +
@@ -1308,10 +1317,13 @@ function renderReport(rep){
 function renderStats(){
   const all = state.customers;
   const totalCalls = all.reduce((a, c) => a + c.calls.length, 0);
-  const answeredCalls = all.reduce((a, c) => a + c.calls.filter(x => ['answered','interested','notinterested'].indexOf(x.result) >= 0).length, 0);
+  const answeredCalls = all.reduce((a, c) => a + c.calls.filter(x => ANSWERED_SET.indexOf(x.result) >= 0).length, 0);
   const rate = totalCalls ? Math.round(answeredCalls / totalCalls * 100) : 0;
-  const interested = all.filter(c => c.status === 'interested').length;
-  const callback = all.filter(c => c.status === 'callback').length;
+  const interested = all.filter(c => c.valid && c.status === 'interested').length;
+  const callback = all.filter(c => c.valid && c.status === 'callback').length;
+  const alreadysub = all.filter(c => c.valid && c.status === 'alreadysub').length;
+  const subscribed = all.filter(c => c.valid && c.status === 'subscribed').length;
+  const oldAns = all.filter(c => c.valid && c.status === 'answered').length;
   const bad = all.filter(c => !c.valid).length;
   const called = all.filter(c => c.calls.length).length;
   const cards = [
@@ -1320,6 +1332,9 @@ function renderStats(){
     ['teal', rate + '%', 'نسبة الرد'],
     ['teal', interested, 'مهتم'],
     ['', callback, 'معاودة'],
+    ['', alreadysub, 'مشترك بالفعل'],
+    ['teal', subscribed, 'تم الاشتراك'],
+    ['', oldAns, 'رد (قديم)'],
     ['red', bad, 'أرقام غلط']
   ];
   el('statCards').innerHTML = cards.map(([cls, v, l]) =>
@@ -1331,7 +1346,7 @@ function renderStats(){
     const h = new Date(x.t).getHours();
     if (!hours[h]) hours[h] = { calls: 0, answered: 0 };
     hours[h].calls++;
-    if (['answered','interested','notinterested'].indexOf(x.result) >= 0) hours[h].answered++;
+    if (ANSWERED_SET.indexOf(x.result) >= 0) hours[h].answered++;
   }));
   const keys = Object.keys(hours).map(Number).sort((a, b) => a - b);
   if (!keys.length) {
