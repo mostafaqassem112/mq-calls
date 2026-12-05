@@ -1604,6 +1604,18 @@ async function updateExportNote(force) {
   n.hidden = ok;
   n.textContent = ok ? '' : 'الملف الأصلي للشيت ده مش محفوظ على الجهاز ده، فمش هقدر أرجّع نفس الملف بتنسيقه. لو رفعت الإكسل الأصلي مرة من «رفع شيت» هيتحفظ مع الشيت وبعدها التنزيل بيشتغل على طول.';
 }
+function widenCols(str, sc, n) {
+  const widths = [60, 18, 12, 18, 18].slice(0, n);
+  const mk = widths.map(function (w, k) { return '<col min="' + (sc + k + 1) + '" max="' + (sc + k + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('');
+  const m = str.match(/<cols>([\s\S]*?)<\/cols>/);
+  if (m) {
+    let mx = 0;
+    m[1].replace(/max="(\d+)"/g, function (a, b) { mx = Math.max(mx, +b); return a; });
+    if (mx >= sc + 1) return str;
+    return str.replace('</cols>', mk + '</cols>');
+  }
+  return str.replace('<sheetData', '<cols>' + mk + '</cols><sheetData');
+}
 function fmtFull(t) {
   const d = new Date(t); if (isNaN(d)) return '';
   const p = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -1663,7 +1675,7 @@ async function exportXlsx() {
       const lastRef = colLetter(startCol + extras.length - 1);
       const enc = new TextEncoder();
       const parts = [];
-      let total = 0, dimDone = false, ridx = 0;
+      let total = 0, dimDone = false, colsDone = false, ridx = 0;
       await streamSheet(entries[path], function (attrs, inner) {
         const row = rows[ridx], k0 = ridx;
         ridx++;
@@ -1702,6 +1714,7 @@ async function exportXlsx() {
           });
           if (r2 !== str) { dimDone = true; str = r2; }
         }
+        if (!colsDone && str.indexOf('<sheetData') >= 0) { colsDone = true; str = widenCols(str, startCol, extras.length); }
         const u = enc.encode(str); parts.push(u); total += u.length;
       });
       const rawNew = new Uint8Array(total);
