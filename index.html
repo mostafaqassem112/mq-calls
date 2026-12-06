@@ -755,6 +755,28 @@ function nowIso(){ return new Date().toISOString(); }
 let lib = { v: 4, active: null, books: [] };
 let pendingMigrateId;
 function emptyBook(){ return { v: 1, id: null, name: '', at: null, customers: [], sheet: null, createdAt: nowIso() }; }
+function libOwner_(){ try { return localStorage.getItem('mq_lib_owner') || ''; } catch (e) { return ''; } }
+function libKeyFor_(u){ return LS_KEY + ':' + String(u || ''); }
+function stashLib_(owner){
+  try {
+    if (!owner) return;
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) localStorage.setItem(libKeyFor_(owner), raw);
+  } catch (e) {}
+}
+function adoptLibFor_(u){
+  const cur = libOwner_();
+  if (cur === u) return false;
+  stashLib_(cur);
+  let mine = '';
+  try { mine = localStorage.getItem(libKeyFor_(u)) || ''; } catch (e) { mine = ''; }
+  try {
+    localStorage.setItem('mq_lib_owner', u);
+    if (mine) localStorage.setItem(LS_KEY, mine); else localStorage.removeItem(LS_KEY);
+    localStorage.removeItem(OLD_KEY);
+  } catch (e) {}
+  return true;
+}
 function loadState(){
   try {
     const raw = localStorage.getItem(LS_KEY);
@@ -824,7 +846,7 @@ async function finishMigration(){
   } catch (e) {}
 }
 function saveState(){
-  try { localStorage.setItem(LS_KEY, JSON.stringify(lib)); return; }
+  try { localStorage.setItem(LS_KEY, JSON.stringify(lib)); stashLib_(libOwner_()); return; }
   catch (e) {
     if (state && state.sheet && state.sheet.fileB64) {
       sheetB64 = state.sheet.fileB64;
@@ -2389,6 +2411,7 @@ function applyRole(){
 async function enterApp(sess){
   if (!sess) { authScreen('login'); return; }
   AUTH.role = sess.role; AUTH.u = uKey(sess.u); AUTH.name = sess.display || sess.u;
+  adoptLibFor_(AUTH.u);
   el('authWrap').hidden = true;
   el('appWrap').hidden = false;
   el('authPass').value = ''; el('authPass2').value = '';
@@ -2446,7 +2469,11 @@ function hydrate(r){
     });
   });
   state.customers = out;
-  if (!state.sheet || !state.sheet.name) state.sheet = { name: (r.sheets && r.sheets[0]) || 'الشيت', headers: [], rows: [] };
+  const srvName = (r.sheets && r.sheets[0]) || '';
+  if (!state.sheet) state.sheet = { name: srvName || 'الشيت', headers: [], rows: [] };
+  else if (srvName && !isAdminRole()) state.sheet.name = srvName;
+  if (state && !state.name && srvName) state.name = srvName;
+  if (state) state.at = nowIso();
   saveState();
   renderAll();
   if (ui.view === 'team') renderTeam();
