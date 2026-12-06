@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#0891B2">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>مكالمات مكتب المبيعات — Mostafa Qassem CO</title>
+<title>ماستر كول — Master Call | Mostafa Qassem CO</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%230891B2%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%231D4ED8%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22url%28%23g%29%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%2236%22%20stroke-width%3D%229%22%2F%3E%3Cpath%20d%3D%22M70%2070%20L88%2088%22%20stroke-width%3D%229%22%2F%3E%3Cpath%20d%3D%22M36%2061%20V38%20L50%2052%20L64%2038%20V61%22%20stroke-width%3D%227%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style>
 :root{
-  --ink:#251f21; --ink2:#585254; --ink3:#8a8486; --ink4:#c0bebf;
-  --page:#ffffff; --sand:#f4efec; --hair:#eae9ea;
-  --teal:#73a89a; --teal-ink:#3d6b60; --teal-bg:#eaf2f0;
+  --ink:#14233b; --ink2:#41506a; --ink3:#6b7a92; --ink4:#c2ccdb;
+  --page:#ffffff; --sand:#f2f7fb; --hair:#e3ebf4;
+  --teal:#0891B2; --teal-ink:#0E7490; --teal-bg:#e6f4f8;
+  --brand2:#1D4ED8; --brandgrad:linear-gradient(135deg,#0891B2 0%,#1D4ED8 100%);
   --red:#ed313e; --red-bg:#fdeced;
   --ochre:#a8792f; --ochre-bg:#f7efdf;
   --radius:16px;
@@ -34,7 +35,9 @@ a{color:var(--teal-ink)}
 
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--hair);position:sticky;top:0;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);z-index:20}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
-.logo{width:38px;height:38px;border-radius:11px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:19px;flex:none}
+.logo{width:40px;height:40px;border-radius:12px;background:#fff;border:1px solid var(--hair);display:grid;place-items:center;flex:none;box-shadow:0 1px 3px rgba(20,35,59,.08)}
+.logo .mqlogo{width:28px;height:28px}
+.mqlogo{display:block}
 .brand h1{font-size:16px;line-height:1.25}
 .brand p{margin:2px 0 0;font-size:11.5px;color:var(--ink2);letter-spacing:.02em}
 .top .who{font-size:11px;color:var(--ink3);text-align:left;line-height:1.3}
@@ -230,6 +233,13 @@ textarea:focus{border-color:var(--teal);background:#fff}
 .authwrap{position:fixed;inset:0;z-index:200;background:var(--sand);display:flex;align-items:flex-start;justify-content:center;padding:26px 18px;overflow:auto}
 .authcard{width:100%;max-width:392px;background:#fff;border:1px solid var(--hair);border-radius:20px;padding:24px 20px;margin:auto;box-shadow:0 18px 50px rgba(37,31,33,.10)}
 .authlogo{width:52px;height:52px;border-radius:14px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:24px;margin:0 auto 14px}
+.authlogo{background:#fff;border:1px solid var(--hair);box-shadow:0 6px 18px rgba(8,145,178,.14);display:grid;place-items:center}
+.authlogo .mqlogo{width:46px;height:46px}
+.authlock{margin:10px 0 2px;text-align:center;line-height:1.3}
+.authlock .l1{font-size:14px;font-weight:700;color:var(--ink);letter-spacing:.02em}
+.authlock .l2{font-size:11.5px;color:var(--ink3);letter-spacing:.08em;text-transform:uppercase;margin-top:2px}
+.authapp{margin:8px 0 6px;text-align:center;font-size:20px;font-weight:800;letter-spacing:-.01em;background:var(--brandgrad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.authfoot{margin-top:14px;text-align:center;font-size:11px;color:var(--ink3);line-height:1.7}
 .authcard h1{font-size:21px;text-align:center;margin:0 0 6px}
 .authsub{font-size:13px;color:var(--ink2);text-align:center;margin:0 0 6px;line-height:1.6}
 .authlbl{display:block;font-size:12.5px;color:var(--ink2);font-weight:700;margin:14px 0 6px}
@@ -261,7 +271,12 @@ textarea:focus{border-color:var(--teal);background:#fff}
 
 <div class="authwrap" id="authWrap" hidden>
   <div class="authcard">
-    <div class="authlogo">م</div>
+    <div class="authlogo"><svg class="mqlogo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mqlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#1D4ED8"/></linearGradient></defs><g fill="none" stroke="url(#mqlg)" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="36" stroke-width="9"/><path d="M70 70 L88 88" stroke-width="9"/><path d="M36 61 V38 L50 52 L64 38 V61" stroke-width="7"/></g></svg></div>
+    <div class="authlock">
+      <div class="l1">Mostafa Qassem CO</div>
+      <div class="l2">Apps Developer</div>
+    </div>
+    <div class="authapp">ماستر كول</div>
     <h1 id="authTitle">دخول</h1>
     <p class="authsub" id="authSub"></p>
     <form id="authForm" autocomplete="on">
@@ -284,10 +299,10 @@ textarea:focus{border-color:var(--teal);background:#fff}
 
 <header class="top">
   <div class="brand">
-    <div class="logo">م</div>
+    <div class="logo"><svg class="mqlogo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mqlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#1D4ED8"/></linearGradient></defs><g fill="none" stroke="url(#mqlg)" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="36" stroke-width="9"/><path d="M70 70 L88 88" stroke-width="9"/><path d="M36 61 V38 L50 52 L64 38 V61" stroke-width="7"/></g></svg></div>
     <div>
-      <h1>مكالمات المبيعات</h1>
-      <p>Mostafa Qassem CO</p>
+      <h1>ماستر كول</h1>
+      <p>Mostafa Qassem CO · Apps Developer</p>
     </div>
   </div>
   <div class="who"><span id="topWho">خط الشركة</span><button class="logoutBtn" id="btnLogout" type="button" hidden>خروج</button></div>
@@ -479,11 +494,11 @@ window.MQ_USERS = { v: 1, users: {} };
 function uKey(n){ return String(n == null ? '' : n).trim().replace(/\s+/g, ' ').toLowerCase(); }
 function uLabel(k){ const r = window.MQ_USERS.users[k]; return r ? r.u : (k || ''); }
 function visCust(){
-  if (window.AUTH.role === 'admin') return state.customers;
+  if (isAdminRole()) return state.customers;
   if (!window.AUTH.u) return [];
   return state.customers.filter(function (c) { return c.owner === window.AUTH.u; });
 }
-function canSee(c){ return window.AUTH.role === 'admin' || (!!window.AUTH.u && c.owner === window.AUTH.u); }
+function canSee(c){ return isAdminRole() || (!!window.AUTH.u && c.owner === window.AUTH.u); }
 function idbOpen(){
   return new Promise(function (res, rej) {
     try {
@@ -559,7 +574,7 @@ function switchBook(id){
   saveState(); renderAll(); renderSettings();
 }
 function deleteBook(id){
-  if (window.AUTH.role !== 'admin') return;
+  if (!isAdminRole()) return;
   const b = lib.books.find(function (x) { return x.id === id; });
   if (!b) return;
   if (!confirm('هتمسح شيت «' + b.name + '» وكل نتايج مكالماته. متأكد؟')) return;
@@ -569,7 +584,7 @@ function deleteBook(id){
   saveState(); renderAll(); renderSettings(); toast('اتمسح الشيت');
 }
 function wipeAll(){
-  if (window.AUTH.role !== 'admin') return;
+  if (!isAdminRole()) return;
   if (!confirm('هتمسح كل الشيتات وكل النتايج. متأكد؟')) return;
   lib.books.forEach(function (b) { idbDel('orig:' + b.id); });
   idbDel('orig');
@@ -581,14 +596,14 @@ function renderBooks(){
   const bar = el('bookBar'); if (!bar) return;
   if (!lib.books.length) { bar.innerHTML = '<div class="binfo"><span>مفيش شيت لسه. ارفع شيت من «رفع شيت» وهيبدأ يديك الأرقام.</span></div>'; return; }
   const tabs = lib.books.map(function (b) {
-    const cnt = (window.AUTH.role === 'admin') ? b.customers.length : b.customers.filter(function (x) { return x.owner === window.AUTH.u; }).length;
+    const cnt = (isAdminRole()) ? b.customers.length : b.customers.filter(function (x) { return x.owner === window.AUTH.u; }).length;
     return '<button class="btab' + (b.id === lib.active ? ' on' : '') + '" data-book="' + b.id + '"><bdi class="bname">' + esc(b.name) + '</bdi><span class="bbadge">' + toAr(cnt) + '</span></button>';
   }).join('');
   const a = state;
   const n = visCust().length;
   bar.innerHTML = '<div class="btabs">' + tabs + '</div>' +
     '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(a.name) + '</bdi> · ' + toAr(n) + (n === 1 ? ' عميل' : (n >= 3 && n <= 10 ? ' عملاء' : ' عميل')) + ' · اتحمّل ' + esc(toAr(fmtDate(a.at))) + '</div>' +
-    (window.AUTH.role === 'admin' ? '<button class="bdel" data-delbook="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg> امسح الشيت ده</button>' : '') + '</div>';
+    (isAdminRole() ? '<button class="bdel" data-delbook="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg> امسح الشيت ده</button>' : '') + '</div>';
 }
 function setBusy(msg){
   el('importReport').innerHTML = '<div class="busy"><span class="spin"></span><b>' + esc(msg) + '</b></div>';
@@ -884,7 +899,7 @@ function renderList(){
   const total = visCust().length;
   const done = visCust().filter(c => c.calls.length > 0).length;
   const qb = el('quickExportBar');
-  if (qb) qb.hidden = !(window.AUTH.role === 'admin' && state.sheet && (state.sheet.hasOrig || state.sheet.fileB64 || sheetB64 || origBuf) && done > 0);
+  if (qb) qb.hidden = !(isAdminRole() && state.sheet && (state.sheet.hasOrig || state.sheet.fileB64 || sheetB64 || origBuf) && done > 0);
   el('listCount').textContent = ui.filter === 'new' ? ('فاضل ' + rows.length + ' رقم') : ('بتعرض ' + rows.length + ' من ' + total);
   el('listProgress').textContent = done + ' اتصلت بيهم';
   if (!total) {
@@ -1121,7 +1136,7 @@ function saveCall(){
 
 /* ===== التبويبات ===== */
 function showView(v){
-  if (window.AUTH.role !== 'admin' && (v === 'team' || v === 'settings')) v = 'list';
+  if (!isAdminRole() && (v === 'team' || v === 'settings')) v = 'list';
   ui.view = v;
   ['list','import','stats','settings','team'].forEach(k => { const n = el('view-' + k); if (n) n.hidden = (k !== v); });
   Array.from(el('tabs').children).forEach(b => b.classList.toggle('on', b.dataset.view === v));
@@ -1454,7 +1469,7 @@ function renderReport(rep){
     '</div>' +
     (rep.bad ? '<div class="about" style="margin-top:10px">الأرقام الغلط مش هتتشال — بتظهر في القايمة بعلامة حمرا عشان تعرفها.</div>' : '') +
     badHtml;
-  if (window.AUTH.role === 'admin') setTimeout(function () { renderUserColCard(); syncUsersFromBooks(); }, 40);
+  if (isAdminRole()) setTimeout(function () { renderUserColCard(); syncUsersFromBooks(); }, 40);
 }
 
 /* ===== التحليل ===== */
@@ -2079,10 +2094,21 @@ let SRV = null;
 window.SRV_USERS = [];
 
 async function api(o){
-  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o) });
-  if (!r.ok) throw new Error('net');
-  return await r.json();
+  let r;
+  try {
+    r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o) });
+  } catch (e) { throw new Error('الشبكة قطعت قبل ما السيرفر يرد — جرّب تاني'); }
+  if (!r.ok) throw new Error('السيرفر رد ' + r.status);
+  let j;
+  try { j = await r.json(); } catch (e) { throw new Error('السيرفر رد بصفحة مش مفهومة — جرّب تاني'); }
+  return j;
 }
+function errText(r){
+  const m = { taken:'اليوزر ده عنده باسورد بالفعل — سجّل دخول', nouser:'اليوزر ده مش موجود', master:'الحساب ده مش بيتغير', short:'الباسورد ٦ حروف على الأقل', auth:'مش مسموح', missing:'فيه خانة فاضية', exists:'اليوزر موجود بالفعل', admin:'مش مسموح بالعملية دي', lastadmin:'لازم يفضل أدمن واحد على الأقل', "admin exists":'فيه أدمن بالفعل — سجّل دخول', forbidden:'مش مسموح' };
+  const code = String((r && r.err) || '');
+  return m[code] || ('خطأ من السيرفر: ' + (code || 'من غير تفاصيل'));
+}
+function isAdminRole(){ return AUTH.role === 'admin' || AUTH.role === 'master'; }
 function setSession(o){ try { localStorage.setItem(SESS_KEY, JSON.stringify(Object.assign({ exp: Date.now() + 60 * 864e5 }, o))); } catch (e) {} }
 function getSession(){
   try { const d = JSON.parse(localStorage.getItem(SESS_KEY) || 'null'); if (d && d.t && d.exp > Date.now()) return d; } catch (e) {}
@@ -2134,22 +2160,35 @@ async function authSubmit(ev){
     if (authMode === 'setup') {
       if (pass.length < 6) throw new Error('الباسورد ٦ حروف على الأقل');
       if (pass !== el('authPass2').value) throw new Error('تأكيد الباسورد مش متطابق');
-      const r = await api({ action: 'setup', u: name, p: pass });
-      if (!r.ok) throw new Error(r.err === 'admin exists' ? 'فيه أدمن بالفعل — سجّل دخول' : 'مش عارف أعمل الحساب');
+      let r;
+      try { r = await api({ action: 'setup', u: name, p: pass }); }
+      catch (e) {
+        let r2 = null;
+        try { r2 = await api({ action: 'login', u: name, p: pass }); } catch (e2) {}
+        if (r2 && r2.ok) r = r2; else throw e;
+      }
+      if (!r.ok) throw new Error(errText(r));
       setSession({ u: r.user, t: r.t, role: r.role, display: r.user });
       await enterApp(getSession());
     } else if (authMode === 'claim') {
       if (pass.length < 6) throw new Error('الباسورد ٦ حروف على الأقل');
       if (pass !== el('authPass2').value) throw new Error('تأكيد الباسورد مش متطابق');
-      const r = await api({ action: 'claim', u: name, p: pass });
-      if (!r.ok) throw new Error(r.err === 'taken' ? 'اليوزر ده عنده باسورد بالفعل — سجّل دخول' : r.err === 'nouser' ? 'اليوزر ده مش موجود' : 'مش عارف أحفظ الباسورد');
+      let r;
+      try { r = await api({ action: 'claim', u: name, p: pass }); }
+      catch (e) {
+        let r2 = null;
+        try { r2 = await api({ action: 'login', u: name, p: pass }); } catch (e2) {}
+        if (r2 && r2.ok) r = r2; else throw e;
+      }
+      if (!r.ok) throw new Error(errText(r));
       setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user });
       await enterApp(getSession());
     } else {
       const r = await api({ action: 'login', u: name, p: pass });
       if (!r.ok) {
         if (r.err === 'claim') { el('authPass').value = ''; el('authPass2').value = ''; authScreen('claim'); switched = true; throw new Error('أول مرة تدخل — اكتب الباسورد بتاعك'); }
-        throw new Error('اليوزر أو الباسورد غلط');
+        if (r.err === 'bad') throw new Error('اليوزر أو الباسورد غلط');
+        throw new Error(errText(r));
       }
       setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user });
       await enterApp(getSession());
@@ -2165,7 +2204,7 @@ async function authSubmit(ev){
 }
 
 function applyRole(){
-  const admin = AUTH.role === 'admin';
+  const admin = isAdminRole();
   ['tabTeam', 'tabSettings'].forEach(function (id) { const b = el(id); if (b) b.hidden = !admin; });
   const tabs = el('tabs');
   if (tabs) {
@@ -2173,7 +2212,7 @@ function applyRole(){
     tabs.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
   }
   const who = el('topWho');
-  if (who) who.innerHTML = '<b>' + esc(AUTH.name || AUTH.u) + '</b><span class="role">' + (admin ? 'أدمن' : 'يوزر') + '</span>';
+  if (who) who.innerHTML = '<b>' + esc(AUTH.name || AUTH.u) + '</b><span class="role">' + (AUTH.role === 'master' ? 'ماستر' : admin ? 'أدمن' : 'يوزر') + '</span>';
   const lo = el('btnLogout'); if (lo) lo.hidden = false;
   const uw = el('uploadWhoCard'); if (uw) uw.hidden = !admin;
 }
@@ -2187,7 +2226,7 @@ async function enterApp(sess){
   if (sess.role !== 'admin') ui.filter = 'all';
   applyRole();
   window.mqBoot();
-  if (AUTH.role === 'admin') bindAdminExtras();
+  if (isAdminRole()) bindAdminExtras();
   await syncPull();
 }
 
@@ -2220,7 +2259,7 @@ function hydrate(r){
     saveState(); renderAll();
     if (ui.view === 'team') renderTeam();
     refreshUploadUsers();
-    if (AUTH.role === 'admin' && state.customers.length) toast('السيرفر لسه فاضي — ارفع شيتك من تبويب الرفع عشان يتزامن');
+    if (isAdminRole() && state.customers.length) toast('السيرفر لسه فاضي — ارفع شيتك من تبويب الرفع عشان يتزامن');
     return;
   }
   const old = {};
@@ -2249,9 +2288,9 @@ function srvCall(c, status, note){
     .catch(function () { toast('النتيجة اتحفظت على الجهاز — مش اتزامنت مع السيرفر'); });
 }
 async function pushUploadRows(items, meta){
-  if (AUTH.role !== 'admin') return;
+  if (!isAdminRole()) return;
   const sel = el('uploadUser');
-  const target = AUTH.role === 'admin' ? (sel ? sel.value : '') : (AUTH.name || '');
+  const target = isAdminRole() ? (sel ? sel.value : '') : (AUTH.name || '');
   if (!target) { toast('اختار اليوزر الأول عشان الشيت يوصل له'); return; }
   const s = getSession(); if (!s || !s.t) return;
   const rows = items.map(function (it) {
@@ -2278,7 +2317,7 @@ function refreshUploadUsers(){
   if (cur) sel.value = cur;
 }
 function renderTeam(){
-  if (AUTH.role !== 'admin') return;
+  if (!isAdminRole()) return;
   const all = state.customers;
   const calls = all.reduce(function (a, c) { return a + (c.calls || []).length; }, 0);
   const users = window.SRV_USERS.slice();
@@ -2354,7 +2393,7 @@ function renderCompare(){
 
 /* ===== ملف مجمّع: شيت واحد بكل الصفوف ===== */
 function exportCombined(onlyUser){
-  if (AUTH.role !== 'admin') return;
+  if (!isAdminRole()) return;
   const all = onlyUser ? state.customers.filter(function (c) { return c.owner === uKey(onlyUser); }) : state.customers;
   if (!all.length) return toast(onlyUser ? 'اليوزر ده مفيش عنده صفوف' : 'مفيش بيانات لسه');
   const lab = function (k) { return STATUS[k] ? STATUS[k].label : String(k || ''); };
