@@ -2452,10 +2452,9 @@ function srvCall(c, status, note){
     .catch(function () { toast('النتيجة اتحفظت على الجهاز — مش اتزامنت مع السيرفر'); });
 }
 async function pushUploadRows(items, meta){
-  if (!isAdminRole()) return;
   const sel = el('uploadUser');
-  const target = isAdminRole() ? (sel ? sel.value : '') : (AUTH.name || '');
-  if (!target) { toast('اختار اليوزر الأول عشان الشيت يوصل له'); return; }
+  const target = isAdminRole() ? (sel ? sel.value : '') : ((window.AUTH && (AUTH.u || AUTH.name)) || '');
+  if (!target) { if (isAdminRole()) toast('اختار اليوزر الأول عشان الشيت يوصل له'); else toast('مش عارف أرفع الشيت — اقفل وافتح تاني'); return; }
   const s = getSession(); if (!s || !s.t) return;
   const rows = items.map(function (it) {
     const n = normalizePhone(it.raw);
