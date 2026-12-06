@@ -584,7 +584,6 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
       <div class="foot">Mostafa Qassem CO</div>
     </div>
   </section>
-</main>
 
   <section class="view" id="view-companies" hidden>
     <div class="stack">
@@ -750,6 +749,8 @@ function wipeAll(){
 function toAr(x){ return String(x).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
 function renderBooks(){
   const bar = el('bookBar'); if (!bar) return;
+  if (isSuperRole()) { bar.hidden = true; bar.innerHTML = ''; return; }
+  bar.hidden = false;
   if (!lib.books.length) {
     const n0 = visCust().length;
     if (n0) {
@@ -2465,8 +2466,10 @@ function applyRole(){
   const tc = el('tabCompanies'); if (tc) tc.hidden = !sup;
   const tabs = el('tabs');
   if (tabs) {
-    const n = Array.from(tabs.children).filter(function (b) { return !b.hidden; }).length || 1;
-    tabs.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
+    const vis = Array.from(tabs.children).filter(function (b) { return !b.hidden; });
+    const n = vis.length || 1;
+    tabs.style.gridTemplateColumns = n === 1 ? 'minmax(0,150px)' : ('repeat(' + n + ',1fr)');
+    tabs.style.justifyContent = n === 1 ? 'center' : '';
   }
   const who = el('topWho');
   if (who) who.innerHTML = '<b>' + esc(AUTH.name || AUTH.u) + '</b><span class="role">' + (AUTH.role === 'super' ? 'مالك' : AUTH.role === 'master' ? 'ماستر' : admin ? 'أدمن' : 'يوزر') + '</span>';
