@@ -238,7 +238,7 @@ textarea:focus{border-color:var(--teal);background:#fff}
 @keyframes mqfloat{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(0,28px,0) scale(1.08)}}
 @keyframes mqcard{from{transform:perspective(1000px) rotateX(1.4deg) rotateY(-1.6deg) translateY(0)}to{transform:perspective(1000px) rotateX(-1.1deg) rotateY(1.6deg) translateY(-7px)}}
 @media (prefers-reduced-motion:reduce){.authwrap::before,.authwrap::after,.authcard{animation:none!important}}
-.authcard{position:relative;z-index:1;width:100%;max-width:392px;background:rgba(255,255,255,.96);border:1px solid rgba(227,235,244,.9);border-radius:22px;padding:24px 20px;margin:auto;box-shadow:0 24px 60px rgba(20,35,59,.13),0 2px 0 rgba(255,255,255,.7) inset;transform-style:preserve-3d;will-change:transform;animation:mqcard 9s ease-in-out infinite alternate}
+.authcard{position:relative;z-index:1;width:100%;max-width:392px;background:rgba(255,255,255,.93);backdrop-filter:blur(14px) saturate(1.1);-webkit-backdrop-filter:blur(14px) saturate(1.1);border:1px solid rgba(255,255,255,.85);border-radius:22px;padding:24px 20px;margin:auto;box-shadow:0 24px 60px rgba(20,35,59,.13),0 2px 0 rgba(255,255,255,.7) inset;transform-style:preserve-3d;will-change:transform;animation:mqcard 9s ease-in-out infinite alternate}
 .authlogo{width:52px;height:52px;border-radius:14px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:24px;margin:0 auto 14px}
 .authlogo{background:#fff;border:1px solid var(--hair);box-shadow:0 6px 18px rgba(8,145,178,.14);display:grid;place-items:center}
 .authlogo .mqlogo{width:46px;height:46px}
@@ -2535,22 +2535,22 @@ el('btnLogout').addEventListener('click', function () { logout(false); });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5));
         renderer.setSize(window.innerWidth, window.innerHeight, false);
         var scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0xeef4fa, 0.052);
+        scene.fog = new THREE.FogExp2(0xeef4fa, 0.075);
         var camera = new THREE.PerspectiveCamera(52, window.innerWidth/window.innerHeight, 0.1, 60);
         camera.position.set(0,0,9);
         scene.add(new THREE.AmbientLight(0xffffff, 0.7));
         var l1 = new THREE.DirectionalLight(0x0891B2, 1.15); l1.position.set(4,6,8); scene.add(l1);
         var l2 = new THREE.DirectionalLight(0x1D4ED8, 0.95); l2.position.set(-6,-4,6); scene.add(l2);
         var group = new THREE.Group(); scene.add(group);
-        var geo = new THREE.TorusGeometry(1, 0.15, 10, 40);
-        var m1 = new THREE.MeshStandardMaterial({color:0x0891B2, roughness:.34, metalness:.28});
-        var m2 = new THREE.MeshStandardMaterial({color:0x1D4ED8, roughness:.34, metalness:.28});
+        var geo = new THREE.TorusGeometry(1, 0.085, 8, 34);
+        var m1 = new THREE.MeshStandardMaterial({color:0x0891B2, roughness:.35, metalness:.25, transparent:true, opacity:.62});
+        var m2 = new THREE.MeshStandardMaterial({color:0x1D4ED8, roughness:.35, metalness:.25, transparent:true, opacity:.55});
         var N = window.innerWidth < 600 ? 9 : 14;
         var items = [];
         for (var i=0;i<N;i++){
           var mesh = new THREE.Mesh(geo, i%2?m2:m1);
-          mesh.scale.setScalar(0.34 + Math.random()*0.6);
-          mesh.position.set((Math.random()-.5)*11, (Math.random()-.5)*9, -Math.random()*9);
+          mesh.scale.setScalar(0.3 + Math.random()*0.45);
+          mesh.position.set((Math.random()-.5)*12, (Math.random()-.5)*10, -3 - Math.random()*11);
           mesh.rotation.set(Math.random()*3, Math.random()*3, Math.random()*3);
           mesh.userData.spin = 0.15 + Math.random()*0.35;
           mesh.userData.ph = Math.random()*6.28;
