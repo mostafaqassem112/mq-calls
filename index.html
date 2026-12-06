@@ -605,6 +605,7 @@ const STATUS = {
   new:          { label: 'لم يتصل',  cls: 'new' },
   answered:     { label: 'رد (قديم)', cls: 'answered' },
   noanswer:     { label: 'ماردش',    cls: 'noanswer' },
+  busy:         { label: 'مشغول',    cls: 'noanswer' },
   interested:   { label: 'مهتم',     cls: 'interested' },
   notinterested:{ label: 'مش مهتم',  cls: 'notinterested' },
   callback:     { label: 'معاودة',   cls: 'callback' },
@@ -612,8 +613,8 @@ const STATUS = {
   subscribed:   { label: 'تم الاشتراك', cls: 'interested' },
   wrong:        { label: 'رقم غلط',  cls: 'noanswer' }
 };
-const STATUS_ORDER = ['new','noanswer','interested','notinterested','callback','alreadysub','subscribed','answered'];
-const BTN_ORDER = ['noanswer','interested','notinterested','callback','alreadysub','subscribed','wrong'];
+const STATUS_ORDER = ['new','noanswer','busy','interested','notinterested','callback','alreadysub','subscribed','answered'];
+const BTN_ORDER = ['noanswer','busy','interested','notinterested','callback','alreadysub','subscribed','wrong'];
 const ANSWERED_SET = ['answered','interested','notinterested','alreadysub','subscribed'];
 const store = { ok: true };
 let state = null;
@@ -1468,12 +1469,14 @@ function renderStats(){
   const alreadysub = all.filter(c => c.valid && c.status === 'alreadysub').length;
   const subscribed = all.filter(c => c.valid && c.status === 'subscribed').length;
   const oldAns = all.filter(c => c.valid && c.status === 'answered').length;
+  const busyN = all.filter(c => c.valid && c.status === 'busy').length;
   const bad = all.filter(c => !c.valid).length;
   const called = all.filter(c => c.calls.length).length;
   const cards = [
     ['', all.length, 'عميل في القايمة'],
     ['', called, 'اتصلت بيهم'],
     ['teal', rate + '%', 'نسبة الرد'],
+    ['', busyN, 'مشغول'],
     ['teal', interested, 'مهتم'],
     ['', callback, 'معاودة'],
     ['', alreadysub, 'مشترك بالفعل'],
@@ -2322,9 +2325,7 @@ function renderCompare(){
     const calls = [];
     mine.forEach(function (c) { (c.calls || []).forEach(function (x) { calls.push(x); }); });
     const total = calls.length;
-    const noans = calls.filter(function (x) { return x.result === 'noanswer'; }).length;
-    const wrong = calls.filter(function (x) { return x.result === 'wrong'; }).length;
-    const answered = total - noans - wrong;
+    const answered = calls.filter(function (x) { return ANSWERED_SET.indexOf(x.result) >= 0; }).length;
     const rate = total ? Math.round(answered * 100 / total) : 0;
     const interested = calls.filter(function (x) { return x.result === 'interested'; }).length;
     const follow = calls.filter(function (x) { return x.result === 'callback'; }).length;
