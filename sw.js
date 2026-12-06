@@ -1,4 +1,4 @@
-const C = 'mq-calls-v4';
+const C = 'mq-calls-v5';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(['./', './index.html', './manifest.json', './icon-192.png'])).catch(() => {}));
   self.skipWaiting();
@@ -14,7 +14,7 @@ self.addEventListener('fetch', e => {
   const isDoc = e.request.mode === 'navigate' || /\.html?$/.test(url.pathname) || /\/$/.test(url.pathname);
   if (isDoc) {
     e.respondWith(
-      fetch(e.request).then(res => {
+      fetch(e.request, { cache: 'reload' }).then(res => {
         const cp = res.clone();
         caches.open(C).then(c => c.put(e.request, cp));
         return res;
