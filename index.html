@@ -2481,7 +2481,8 @@ function hydrate(r){
     });
   });
   state.customers = out;
-  const srvName = (r.sheets && r.sheets[0]) || '';
+  const ownSheets = (r.rows || []).map(function (x) { return x.sheet; }).filter(Boolean);
+  const srvName = (!isAdminRole() && ownSheets.length) ? ownSheets[ownSheets.length - 1] : ((r.sheets && r.sheets[0]) || '');
   if (!state.sheet) state.sheet = { name: srvName || 'الشيت', headers: [], rows: [] };
   else if (srvName && !isAdminRole()) state.sheet.name = srvName;
   if (state && !state.name && srvName) state.name = srvName;
