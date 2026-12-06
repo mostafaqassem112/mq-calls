@@ -224,9 +224,63 @@ textarea:focus{border-color:var(--teal);background:#fff}
 .steps{margin:0;padding:0 18px 0 0;line-height:1.9;color:#33403b}
 .plcall{display:none;border:1px dashed #9fb3ab;background:#f6faf8;color:#2f5f55;border-radius:12px;padding:10px;font:inherit;font-size:14px;font-weight:700;min-height:44px}
 @media (min-width:900px) and (pointer:fine){.plcall{display:block}}
+
+/* ===== الدخول والفريق ===== */
+#appWrap[hidden],.authwrap[hidden]{display:none}
+.authwrap{position:fixed;inset:0;z-index:200;background:var(--sand);display:flex;align-items:flex-start;justify-content:center;padding:26px 18px;overflow:auto}
+.authcard{width:100%;max-width:392px;background:#fff;border:1px solid var(--hair);border-radius:20px;padding:24px 20px;margin:auto;box-shadow:0 18px 50px rgba(37,31,33,.10)}
+.authlogo{width:52px;height:52px;border-radius:14px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:24px;margin:0 auto 14px}
+.authcard h1{font-size:21px;text-align:center;margin:0 0 6px}
+.authsub{font-size:13px;color:var(--ink2);text-align:center;margin:0 0 6px;line-height:1.6}
+.authlbl{display:block;font-size:12.5px;color:var(--ink2);font-weight:700;margin:14px 0 6px}
+.authcard input{width:100%;border:1px solid #ddd9d6;border-radius:12px;padding:13px 14px;background:#fff;font-size:16px;min-height:48px}
+.authcard input:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:var(--teal)}
+.autherr{background:var(--red-bg);color:#b3242f;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:700;margin:12px 0 0;line-height:1.5}
+.authcard .btn{margin-top:16px}
+.authfoot{font-size:12px;color:var(--ink3);text-align:center;margin:14px 0 0;line-height:1.6}
+.tabs button[hidden]{display:none!important}
+.top .who{display:flex;flex-direction:row;align-items:center;gap:7px;flex:none}
+.top .who b{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .who b{color:var(--ink);font-size:12.5px;font-weight:700}
+.top .who .role{font-size:10.5px;color:var(--ink3);font-weight:700;margin-inline-start:1px}
+.logoutBtn{border:1px solid #ddd9d6;background:#fff;border-radius:9px;padding:4px 10px;font-size:11px;font-weight:700;color:var(--ink2)}
+.urow{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid #f0eeec}
+.urow:last-child{border-bottom:0}
+.umain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.umain b{font-size:14px;unicode-bidi:isolate}
+.umain span{font-size:12px;color:var(--ink3)}
+.btn.sm{padding:7px 11px;font-size:12px;min-height:38px;border-radius:10px;margin:0}
+.creds{display:flex;flex-direction:column;gap:7px;background:#f7f4f2;border-radius:12px;padding:12px;margin-top:8px}
+.creds>div{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;border-bottom:1px dashed #e6e0dc;padding-bottom:6px}
+.creds>div:last-child{border-bottom:0;padding-bottom:0}
+.creds code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#fff;border:1px solid var(--hair);border-radius:6px;padding:2px 8px;unicode-bidi:isolate;direction:ltr}
+.teamcard .cust{cursor:default}
 </style>
 </head>
 <body>
+
+<div class="authwrap" id="authWrap" hidden>
+  <div class="authcard">
+    <div class="authlogo">م</div>
+    <h1 id="authTitle">دخول</h1>
+    <p class="authsub" id="authSub"></p>
+    <form id="authForm" autocomplete="on">
+      <label class="authlbl" for="authUser">اليوزر</label>
+      <input id="authUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="زي ما هو مكتوب في الشيت">
+      <label class="authlbl" for="authPass">الباسورد</label>
+      <input id="authPass" name="password" type="password" autocomplete="current-password" placeholder="••••••">
+      <div id="authPass2Wrap" hidden>
+        <label class="authlbl" for="authPass2">تأكيد الباسورد</label>
+        <input id="authPass2" type="password" autocomplete="new-password" placeholder="••••••">
+      </div>
+      <div class="autherr" id="authErr" hidden></div>
+      <button class="btn primary wide" id="authBtn" type="submit">دخول</button>
+    </form>
+    <p class="authfoot" id="authFoot"></p>
+  </div>
+</div>
+
+<div id="appWrap" hidden>
 
 <header class="top">
   <div class="brand">
@@ -236,7 +290,7 @@ textarea:focus{border-color:var(--teal);background:#fff}
       <p>Mostafa Qassem CO</p>
     </div>
   </div>
-  <div class="who" id="topWho">خط الشركة</div>
+  <div class="who"><span id="topWho">خط الشركة</span><button class="logoutBtn" id="btnLogout" type="button" hidden>خروج</button></div>
 </header>
 <div id="bookBar"></div>
 
@@ -275,6 +329,14 @@ textarea:focus{border-color:var(--teal);background:#fff}
         <div id="importReport"></div>
       </div>
 
+      <div class="card" id="userColCard" hidden>
+        <h2>عمود اليوزر في الشيت</h2>
+        <p class="hint">البرنامج بيلاقي عمود أسماء اليوزرز لوحده. لو اختار غلط، اختار العمود الصح وطبّقه.</p>
+        <select id="userColSel" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px;background:#fff;font-size:15px"></select>
+        <div class="sheet-actions"><button class="btn" id="btnApplyUserCol">طبّق على الشيت الحالي</button></div>
+        <div class="hint" id="userColHint" style="margin-top:8px"></div>
+      </div>
+
       <div class="card">
         <h2>التنضيف بيعمل إيه</h2>
         <div class="about">
@@ -308,6 +370,33 @@ textarea:focus{border-color:var(--teal);background:#fff}
       <div class="about" id="exportNote" hidden style="margin-top:8px"></div>
       <div class="about" style="margin-top:8px">ده نفس ملف الإكسل اللي اترفع: كل الصفحات زي ما هي، بنفس الصفوف والصيغ والتنسيق، وزيادة عمود واحد في الآخر: كومنت، في كل صفحة فيها أرقام عملاء. الصفحات اللي مش بيانات (ملخص أو تعليمات أو فاضية) بتفضل زي ما هي. الحالة وتاريخ آخر مكالمة بيفضلوا جوه التطبيق.</div>
       <div class="sheet-actions"><button class="btn ghost wide" id="btnExportCsv">نزّل CSV — ملف مختلف، مش نفس الشيت</button></div>
+    </div>
+  </section>
+
+  <!-- الفريق -->
+  <section class="view teamcard" id="view-team" hidden>
+    <div class="stats" id="teamCards"></div>
+    <div class="card" style="margin-top:12px">
+      <h2>الشيتات المجمّعة</h2>
+      <p class="hint">كل الشيتات اللي اترفعت وكل مكالمات الفريق في مكان واحد. السحبة الواحدة بتنزل ملف إكسل فيه الملخص والعملاء والمكالمات.</p>
+      <div class="list" id="teamBooks"></div>
+      <div class="sheet-actions"><button class="btn primary wide" id="btnCombined">نزّل الملف المجمّع (كل الشيتات + كل المكالمات)</button></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>الفريق</h2>
+      <p class="hint">كل يوزر بيدخل باسمه وبيشوف الجزء اللي باسمه بس — قراءة وتسجيل نتايج مكالماته.</p>
+      <div class="list" id="teamUsers"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>باسوردات جديدة</h2>
+      <p class="hint">بتظهر هنا مرة واحدة. انسخها وابعتها لليوزر. لو ضاعت، دوس «باسورد جديد» جنب اليوزر.</p>
+      <div id="newCreds"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>ضيف يوزر</h2>
+      <p class="hint">لو اليوزر مش موجود في الشيت.</p>
+      <input id="newUserName" placeholder="اسم اليوزر" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px 12px;font-size:16px">
+      <div class="sheet-actions"><button class="btn" id="btnAddUser">ضيف يوزر</button></div>
     </div>
   </section>
 
@@ -349,16 +438,19 @@ textarea:focus{border-color:var(--teal);background:#fff}
 </main>
 
 <nav class="tabs" id="tabs">
-  <button data-view="list" class="on" aria-label="العملاء">
+  <button data-view="list" id="tabList" class="on" aria-label="العملاء">
     <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>العملاء</span>
   </button>
-  <button data-view="import" aria-label="رفع شيت">
+  <button data-view="import" id="tabImport" aria-label="رفع شيت">
     <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg><span>رفع شيت</span>
   </button>
-  <button data-view="stats" aria-label="تحليل">
+  <button data-view="stats" id="tabStats" aria-label="تحليل">
     <svg viewBox="0 0 24 24"><path d="M5 19V9m7 10V5m7 14v-7"/></svg><span>تحليل</span>
   </button>
-  <button data-view="settings" aria-label="إعدادات">
+  <button data-view="team" id="tabTeam" aria-label="الفريق">
+    <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/><path d="M16 5.5a3 3 0 0 1 0 5.8M18 20v-1a5 5 0 0 0-2-4"/></svg><span>الفريق</span>
+  </button>
+  <button data-view="settings" id="tabSettings" aria-label="إعدادات">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span>إعدادات</span>
   </button>
 </nav>
@@ -368,6 +460,8 @@ textarea:focus{border-color:var(--teal);background:#fff}
 </div>
 <div class="toast" id="toast"></div>
 
+</div><!-- /appWrap -->
+
 <script>
 /* ===== الحالة والتخزين ===== */
 const LS_KEY = 'mq_calls_v4';
@@ -375,6 +469,16 @@ const OLD_KEY = 'mq_calls_v1';
 const APP_VERSION = 'v4';
 let sheetB64 = null;
 let origBuf = null;
+window.AUTH = { role: null, u: '', name: '' };
+window.MQ_USERS = { v: 1, users: {} };
+function uKey(n){ return String(n == null ? '' : n).trim().replace(/\s+/g, ' ').toLowerCase(); }
+function uLabel(k){ const r = window.MQ_USERS.users[k]; return r ? r.u : (k || ''); }
+function visCust(){
+  if (window.AUTH.role === 'admin') return state.customers;
+  if (!window.AUTH.u) return [];
+  return state.customers.filter(function (c) { return c.owner === window.AUTH.u; });
+}
+function canSee(c){ return window.AUTH.role === 'admin' || (!!window.AUTH.u && c.owner === window.AUTH.u); }
 function idbOpen(){
   return new Promise(function (res, rej) {
     try {
@@ -450,6 +554,7 @@ function switchBook(id){
   saveState(); renderAll(); renderSettings();
 }
 function deleteBook(id){
+  if (window.AUTH.role !== 'admin') return;
   const b = lib.books.find(function (x) { return x.id === id; });
   if (!b) return;
   if (!confirm('هتمسح شيت «' + b.name + '» وكل نتايج مكالماته. متأكد؟')) return;
@@ -459,6 +564,7 @@ function deleteBook(id){
   saveState(); renderAll(); renderSettings(); toast('اتمسح الشيت');
 }
 function wipeAll(){
+  if (window.AUTH.role !== 'admin') return;
   if (!confirm('هتمسح كل الشيتات وكل النتايج. متأكد؟')) return;
   lib.books.forEach(function (b) { idbDel('orig:' + b.id); });
   idbDel('orig');
@@ -470,13 +576,14 @@ function renderBooks(){
   const bar = el('bookBar'); if (!bar) return;
   if (!lib.books.length) { bar.innerHTML = '<div class="binfo"><span>مفيش شيت لسه. ارفع شيت من «رفع شيت» وهيبدأ يديك الأرقام.</span></div>'; return; }
   const tabs = lib.books.map(function (b) {
-    return '<button class="btab' + (b.id === lib.active ? ' on' : '') + '" data-book="' + b.id + '"><bdi class="bname">' + esc(b.name) + '</bdi><span class="bbadge">' + toAr(b.customers.length) + '</span></button>';
+    const cnt = (window.AUTH.role === 'admin') ? b.customers.length : b.customers.filter(function (x) { return x.owner === window.AUTH.u; }).length;
+    return '<button class="btab' + (b.id === lib.active ? ' on' : '') + '" data-book="' + b.id + '"><bdi class="bname">' + esc(b.name) + '</bdi><span class="bbadge">' + toAr(cnt) + '</span></button>';
   }).join('');
   const a = state;
-  const n = a.customers.length;
+  const n = visCust().length;
   bar.innerHTML = '<div class="btabs">' + tabs + '</div>' +
     '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(a.name) + '</bdi> · ' + toAr(n) + (n === 1 ? ' عميل' : (n >= 3 && n <= 10 ? ' عملاء' : ' عميل')) + ' · اتحمّل ' + esc(toAr(fmtDate(a.at))) + '</div>' +
-    '<button class="bdel" data-delbook="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg> امسح الشيت ده</button></div>';
+    (window.AUTH.role === 'admin' ? '<button class="bdel" data-delbook="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg> امسح الشيت ده</button>' : '') + '</div>';
 }
 function setBusy(msg){
   el('importReport').innerHTML = '<div class="busy"><span class="spin"></span><b>' + esc(msg) + '</b></div>';
@@ -729,7 +836,7 @@ function toast(msg){
   const t = el('toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
 }
-function getCustomer(id){ return state.customers.find(c => c.id === id); }
+function getCustomer(id){ return state.customers.find(c => c.id === id && canSee(c)); }
 function callStats(c){
   const n = c.calls.length;
   const answered = c.calls.filter(x => ANSWERED_SET.indexOf(x.result) >= 0).length;
@@ -738,10 +845,10 @@ function callStats(c){
 
 /* ===== قايمة العملاء ===== */
 function counts(){
-  const c = { all: state.customers.length };
+  const c = { all: visCust().length };
   STATUS_ORDER.forEach(s => c[s] = 0);
   c.bad = 0;
-  state.customers.forEach(x => {
+  visCust().forEach(x => {
     if (!x.valid) c.bad++;
     else c[x.status] = (c[x.status] || 0) + 1;
   });
@@ -758,7 +865,7 @@ function renderChips(){
 }
 function filteredCustomers(){
   const q = ui.q.trim().toLowerCase();
-  return state.customers.filter(c => {
+  return visCust().filter(c => {
     if (ui.filter === 'bad' && c.valid) return false;
     if (ui.filter === 'new' && !c.valid) return false;
     if (ui.filter !== 'all' && ui.filter !== 'bad' && (!c.valid || c.status !== ui.filter)) return false;
@@ -768,10 +875,10 @@ function filteredCustomers(){
 }
 function renderList(){
   const rows = filteredCustomers();
-  const total = state.customers.length;
-  const done = state.customers.filter(c => c.calls.length > 0).length;
+  const total = visCust().length;
+  const done = visCust().filter(c => c.calls.length > 0).length;
   const qb = el('quickExportBar');
-  if (qb) qb.hidden = !(state.sheet && (state.sheet.hasOrig || state.sheet.fileB64 || sheetB64 || origBuf) && done > 0);
+  if (qb) qb.hidden = !(window.AUTH.role === 'admin' && state.sheet && (state.sheet.hasOrig || state.sheet.fileB64 || sheetB64 || origBuf) && done > 0);
   el('listCount').textContent = ui.filter === 'new' ? ('فاضل ' + rows.length + ' رقم') : ('بتعرض ' + rows.length + ' من ' + total);
   el('listProgress').textContent = done + ' اتصلت بيهم';
   if (!total) {
@@ -1006,14 +1113,16 @@ function saveCall(){
 
 /* ===== التبويبات ===== */
 function showView(v){
+  if (window.AUTH.role !== 'admin' && (v === 'import' || v === 'team' || v === 'settings')) v = 'list';
   ui.view = v;
-  ['list','import','stats','settings'].forEach(k => { el('view-' + k).hidden = (k !== v); });
+  ['list','import','stats','settings','team'].forEach(k => { const n = el('view-' + k); if (n) n.hidden = (k !== v); });
   Array.from(el('tabs').children).forEach(b => b.classList.toggle('on', b.dataset.view === v));
   if (v === 'stats') renderStats();
   if (v === 'settings') renderSettings();
+  if (v === 'team') renderTeam();
   window.scrollTo(0, 0);
 }
-function renderAll(){ renderBooks(); renderChips(); renderList(); if (ui.view === 'stats') renderStats(); }
+function renderAll(){ renderBooks(); renderChips(); renderList(); if (ui.view === 'stats') renderStats(); if (ui.view === 'team') renderTeam(); }
 
 /* ===== قراءة الملفات ===== */
 function decodeEntities(s){
@@ -1203,6 +1312,7 @@ const PHONE_HINT = /(رقم|موبايل|موبيل|هاتف|تليفون|جوا
 const NAME_HINT = /(اسم|عميل|الاسم|name|customer|client|contact)/i;
 
 const NAME_FIRST = /(person|customer|client|contact|عميل|الاسم|اسم)/i;
+const USER_HINT = /(user|username|user ?name|login|agent|owner|sales ?rep|cc ?name|يوزر|مستخدم|اسم المستخدم|المستخدم|موظف|مندوب|كول ?سنتر|الموظف)/i;
 function pickPhoneCol(headers, body){
   const cands = [];
   headers.forEach(function (x, i) { if (PHONE_HINT.test(String(x))) cands.push(i); });
@@ -1224,7 +1334,7 @@ function pickNameCol(headers){
 function extractCustomers(rows){
   rows = rows.filter(r => r && r.some(x => String(x).trim() !== ''));
   if (!rows.length) return { items: [], meta: null };
-  let headerRow = null, phoneCol = -1, nameCol = -1;
+  let headerRow = null, phoneCol = -1, nameCol = -1, userCol = -1;
   const first = rows[0].map(x => String(x));
   if (first.some(x => PHONE_HINT.test(x) || NAME_HINT.test(x))) {
     headerRow = first;
@@ -1253,9 +1363,26 @@ function extractCustomers(rows){
     }
     nameCol = best;
   }
+  /* عمود اليوزر: بالعنوان، وبعدين بمطابقة الأسماء المعروفة */
+  if (headerRow) {
+    const uh = headerRow.findIndex(function (x, i) { return i !== phoneCol && i !== nameCol && USER_HINT.test(String(x)); });
+    if (uh >= 0) userCol = uh;
+  }
+  if (userCol < 0) {
+    const width = Math.max.apply(null, body.map(r => r.length).concat([1]));
+    let best = -1, bestScore = 0;
+    for (let c = 0; c < width; c++) {
+      if (c === phoneCol) continue;
+      let s = 0;
+      body.forEach(function (r) { const k = uKey(r[c]); if (k && window.MQ_USERS.users[k]) s++; });
+      if (s > bestScore) { bestScore = s; best = c; }
+    }
+    if (best >= 0 && bestScore >= Math.max(1, Math.floor(body.length * 0.3))) userCol = best;
+  }
   const items = body.map(r => ({
     name: String((nameCol >= 0 ? r[nameCol] : '') || '').trim(),
-    raw: String(r[phoneCol] == null ? '' : r[phoneCol]).trim()
+    raw: String(r[phoneCol] == null ? '' : r[phoneCol]).trim(),
+    owner: userCol >= 0 ? String(r[userCol] == null ? '' : r[userCol]).trim() : ''
   })).filter(x => x.raw !== '');
   const width = Math.max.apply(null, [1, headerRow ? headerRow.length : 0].concat(body.map(r => r.length)));
   const meta = {
@@ -1267,6 +1394,7 @@ function extractCustomers(rows){
     }),
     phoneCol: phoneCol,
     nameCol: nameCol,
+    userCol: userCol,
     importedAt: nowIso()
   };
   return { items: items, meta: meta };
@@ -1280,7 +1408,11 @@ function importItems(items, meta){
   const badList = [];
   items.forEach(it => {
     const n = normalizePhone(it.raw);
-    if (n.valid && (existing.has(n.phone) || seen.has(n.phone))) { dup++; return; }
+    if (n.valid && (existing.has(n.phone) || seen.has(n.phone))) {
+      const ex = state.customers.find(function (c) { return c.phone === n.phone; });
+      if (ex && it.owner) { ex.owner = uKey(it.owner); ex.ownerName = String(it.owner).trim(); }
+      dup++; return;
+    }
     if (n.valid) seen.add(n.phone);
     if (!n.valid) {
       bad++;
@@ -1291,7 +1423,8 @@ function importItems(items, meta){
     }
     state.customers.push({
       id: uid(), name: it.name || '', raw: it.raw, phone: n.phone, valid: n.valid,
-      reason: n.reason, status: 'new', calls: []
+      reason: n.reason, status: 'new', calls: [],
+      owner: it.owner ? uKey(it.owner) : '', ownerName: it.owner ? String(it.owner).trim() : ''
     });
   });
   saveState();
@@ -1312,11 +1445,12 @@ function renderReport(rep){
     '</div>' +
     (rep.bad ? '<div class="about" style="margin-top:10px">الأرقام الغلط مش هتتشال — بتظهر في القايمة بعلامة حمرا عشان تعرفها.</div>' : '') +
     badHtml;
+  if (window.AUTH.role === 'admin') setTimeout(function () { renderUserColCard(); syncUsersFromBooks(); }, 40);
 }
 
 /* ===== التحليل ===== */
 function renderStats(){
-  const all = state.customers;
+  const all = visCust();
   updateExportNote();
   const totalCalls = all.reduce((a, c) => a + c.calls.length, 0);
   const answeredCalls = all.reduce((a, c) => a + c.calls.filter(x => ANSWERED_SET.indexOf(x.result) >= 0).length, 0);
@@ -1756,8 +1890,8 @@ function download(name, text, type){
 
 /* ===== الإعدادات ===== */
 function renderSettings(){
-  const n = state.customers.length;
-  const calls = state.customers.reduce((a, c) => a + c.calls.length, 0);
+  const n = visCust().length;
+  const calls = visCust().reduce((a, c) => a + c.calls.length, 0);
   const sh = state.sheet;
   el('dataCount').textContent = n + ' عميل و ' + calls + ' مكالمة متسجلة'
     + (sh && sh.rows ? ' — الشيت المرفوع: ' + sh.rows.length + ' صف و ' + (sh.headers ? sh.headers.length : sh.width) + ' عمود.' : '')
@@ -1907,8 +2041,8 @@ function boot(){
   state = loadState();
   finishMigration();
   if (!store.ok) el('storageWarn').hidden = false;
-  el('topWho').innerHTML = fmtDate(nowIso());
   bind();
+  applyRole();
   renderAll();
   renderSettings();
   const h = (location.hash || '').replace('#', '');
@@ -1919,7 +2053,412 @@ function boot(){
       .catch(function () {});
   }
 }
-boot();
+window.mqBoot = boot;
+
+</script>
+
+<script>
+/* ===== الحسابات والدخول والفريق ===== */
+const U_KEY = 'mq_users_v1', S_KEY = 'mq_session_v1', F_KEY = 'mq_auth_fail';
+const USERS = window.MQ_USERS;
+const AUTH = window.AUTH;
+let NEWCREDS = [];
+let authMode = 'login';
+
+function saveUsers(){ try { localStorage.setItem(U_KEY, JSON.stringify(USERS)); } catch (e) {} }
+function loadUsers(){
+  try {
+    const raw = localStorage.getItem(U_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && d.users && typeof d.users === 'object') { USERS.v = d.v || 1; USERS.users = d.users; }
+    }
+  } catch (e) {}
+}
+function b64of(buf){ const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+function newSalt(){ const a = new Uint8Array(16); crypto.getRandomValues(a); return b64of(a.buffer); }
+async function hashPass(pass, salt){
+  if (!(window.crypto && crypto.subtle)) throw new Error('المتصفح ده مش بيدعم التشفير — افتح اللينك من كروم أو سفاري.');
+  const enc = new TextEncoder();
+  const s = Uint8Array.from(atob(salt), function (c) { return c.charCodeAt(0); });
+  const k = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: s, iterations: 120000, hash: 'SHA-256' }, k, 256);
+  return b64of(bits);
+}
+async function createUser(name, pass, role){
+  const salt = newSalt();
+  const hash = await hashPass(pass, salt);
+  const k = uKey(name);
+  USERS.users[k] = { u: String(name).trim().replace(/\s+/g, ' '), salt: salt, hash: hash, role: role || 'user', at: new Date().toISOString() };
+  saveUsers();
+  return USERS.users[k];
+}
+async function verifyPass(name, pass){
+  const r = USERS.users[uKey(name)];
+  if (!r) return false;
+  return (await hashPass(pass, r.salt)) === r.hash;
+}
+function genPass(){
+  const A = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const a = new Uint8Array(9); crypto.getRandomValues(a);
+  let s = ''; for (let i = 0; i < 9; i++) s += A[a[i] % A.length];
+  return s.slice(0, 3) + '-' + s.slice(3, 6) + '-' + s.slice(6, 9);
+}
+function adminExists(){ return Object.keys(USERS.users).some(function (k) { return USERS.users[k].role === 'admin'; }); }
+
+function setSession(k){ try { localStorage.setItem(S_KEY, JSON.stringify({ u: k, exp: Date.now() + 30 * 864e5 })); } catch (e) {} }
+function getSession(){
+  try {
+    const d = JSON.parse(localStorage.getItem(S_KEY) || 'null');
+    if (d && d.u && d.exp > Date.now() && USERS.users[d.u]) return d.u;
+  } catch (e) {}
+  return null;
+}
+function clearSession(){ try { localStorage.removeItem(S_KEY); } catch (e) {} }
+function readFail(){ try { return JSON.parse(localStorage.getItem(F_KEY) || 'null') || { n: 0, until: 0 }; } catch (e) { return { n: 0, until: 0 }; } }
+function failLock(){ const f = readFail(); const left = Math.ceil((f.until - Date.now()) / 1000); return left > 0 ? left : 0; }
+function bumpFail(){
+  const f = readFail(); f.n = (f.n || 0) + 1;
+  if (f.n >= 6) { f.until = Date.now() + 60000; f.n = 0; }
+  try { localStorage.setItem(F_KEY, JSON.stringify(f)); } catch (e) {}
+}
+function clearFail(){ try { localStorage.removeItem(F_KEY); } catch (e) {} }
+
+function authErr(msg){
+  const e = el('authErr');
+  if (!e) return;
+  if (!msg) { e.hidden = true; e.textContent = ''; return; }
+  e.textContent = msg; e.hidden = false;
+}
+function authScreen(mode){
+  authMode = mode;
+  const setup = mode === 'setup';
+  el('authWrap').hidden = false;
+  el('appWrap').hidden = true;
+  el('authTitle').textContent = setup ? 'اعمل حساب الأدمن' : 'دخول';
+  el('authSub').textContent = setup
+    ? 'أول مرة البرنامج يفتح على الجهاز ده. الأدمن هو اللي بيرفع الشيت وبيشوف كل حاجة.'
+    : 'اليوزر بالاسم اللي في الشيت. الباسورد من الأدمن — مفيش استرداد.';
+  el('authPass2Wrap').hidden = !setup;
+  el('authBtn').textContent = setup ? 'إنشاء الحساب' : 'دخول';
+  el('authFoot').textContent = setup
+    ? 'الباسورد بيتخزن مشفّر على الجهاز ده ومحدش يقدر يقراه.'
+    : 'نسيت الباسورد؟ الأدمن يعملك واحد جديد من شاشة الفريق.';
+  authErr('');
+  if (setup && !el('authUser').value) el('authUser').value = 'admin';
+  setTimeout(function () { (setup ? el('authPass') : el('authUser')).focus(); }, 80);
+}
+
+async function authSubmit(ev){
+  ev.preventDefault();
+  const btn = el('authBtn');
+  const name = el('authUser').value.trim();
+  const pass = el('authPass').value;
+  authErr('');
+  if (!name) return authErr('اكتب اليوزر');
+  if (!pass) return authErr('اكتب الباسورد');
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'لحظة…';
+  try {
+    if (authMode === 'setup') {
+      if (pass.length < 6) throw new Error('الباسورد ٦ حروف على الأقل');
+      if (pass !== el('authPass2').value) throw new Error('تأكيد الباسورد مش متطابق');
+      if (adminExists()) throw new Error('فيه أدمن بالفعل');
+      await createUser(name, pass, 'admin');
+      setSession(uKey(name));
+      enterApp(uKey(name));
+    } else {
+      const lock = failLock();
+      if (lock > 0) throw new Error('محاولات كتير — استنى ' + lock + ' ثانية وجرب تاني');
+      if (!(await verifyPass(name, pass))) { bumpFail(); throw new Error('اليوزر أو الباسورد غلط'); }
+      clearFail();
+      setSession(uKey(name));
+      enterApp(uKey(name));
+    }
+  } catch (e) {
+    authErr(e.message || 'حصلت مشكلة');
+    el('authPass').value = '';
+    el('authPass').focus();
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+
+function applyRole(){
+  const admin = AUTH.role === 'admin';
+  ['tabImport', 'tabTeam', 'tabSettings'].forEach(function (id) {
+    const b = el(id); if (b) b.hidden = !admin;
+  });
+  const tabs = el('tabs');
+  if (tabs) {
+    const n = Array.from(tabs.children).filter(function (b) { return !b.hidden; }).length || 1;
+    tabs.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
+  }
+  const who = el('topWho');
+  if (who) who.innerHTML = '<b>' + esc(AUTH.name || AUTH.u) + '</b><span class="role">' + (admin ? 'أدمن' : 'يوزر') + '</span>';
+  const lo = el('btnLogout'); if (lo) lo.hidden = false;
+}
+
+function enterApp(k){
+  const r = USERS.users[k];
+  if (!r) { authScreen('login'); return; }
+  AUTH.role = r.role; AUTH.u = k; AUTH.name = r.u;
+  el('authWrap').hidden = true;
+  el('appWrap').hidden = false;
+  el('authPass').value = ''; el('authPass2').value = '';
+  if (r.role !== 'admin') ui.filter = 'all';
+  applyRole();
+  window.mqBoot();
+  if (AUTH.role === 'admin') bindAdminExtras();
+}
+function logout(){
+  if (!confirm('تسجيل الخروج من البرنامج؟')) return;
+  clearSession(); AUTH.role = null; AUTH.u = '';
+  location.reload();
+}
+
+/* ===== الإدارة ===== */
+function reassignOwners(colIdx){
+  const sh = state.sheet;
+  if (!sh || !sh.rows || !sh.rows.length) return 0;
+  const byPhone = {};
+  state.customers.forEach(function (c) { if (c.phone) byPhone[c.phone] = c; });
+  let n = 0;
+  sh.rows.forEach(function (r) {
+    const ph = normalizePhone(r[sh.phoneCol]);
+    const c = ph.valid ? byPhone[ph.phone] : null;
+    if (!c) return;
+    const o = String(r[colIdx] == null ? '' : r[colIdx]).trim();
+    c.owner = o ? uKey(o) : '';
+    c.ownerName = o;
+    if (o) n++;
+  });
+  sh.userCol = colIdx;
+  saveState(); renderAll();
+  return n;
+}
+function renderUserColCard(){
+  const card = el('userColCard'), sel = el('userColSel'), hint = el('userColHint');
+  if (!card || !sel) return;
+  const sh = state.sheet;
+  if (!sh || !sh.headers || !sh.headers.length) { card.hidden = true; return; }
+  card.hidden = false;
+  const hs = sh.headers.slice(0, 80);
+  sel.innerHTML = hs.map(function (h, i) { return '<option value="' + i + '">' + esc(String(h || '').trim() || ('عمود ' + (i + 1))) + '</option>'; }).join('');
+  if (typeof sh.userCol === 'number' && sh.userCol >= 0) sel.value = String(sh.userCol);
+  const owners = state.customers.filter(function (c) { return c.owner; }).length;
+  hint.textContent = owners
+    ? (owners + ' من ' + state.customers.length + ' عميل متسجل باسم يوزر.')
+    : 'مفيش عمود يوزر اتعرّف عليه — اختار العمود اللي فيه أسماء اليوزرز.';
+}
+async function syncUsersFromBooks(){
+  if (AUTH.role !== 'admin') return [];
+  const seen = {};
+  lib.books.forEach(function (b) {
+    b.customers.forEach(function (c) { if (c.owner) seen[c.owner] = c.ownerName || uLabel(c.owner) || c.owner; });
+  });
+  const created = [];
+  const keys = Object.keys(seen);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (USERS.users[k]) continue;
+    const p = genPass();
+    await createUser(seen[k], p, 'user');
+    created.push({ u: seen[k], p: p });
+  }
+  if (created.length) {
+    NEWCREDS = created.concat(NEWCREDS).slice(0, 400);
+    if (ui.view === 'team') renderTeam();
+    toast('اتعملوا ' + created.length + ' يوزر — الباسوردات في تبويب «الفريق»');
+  }
+  return created;
+}
+function renderCreds(){
+  const box = el('newCreds'); if (!box) return;
+  if (!NEWCREDS.length) { box.innerHTML = '<div class="hint">مفيش باسوردات جديدة.</div>'; return; }
+  box.innerHTML = '<div class="creds">' + NEWCREDS.map(function (c) {
+    return '<div><b>' + esc(c.u) + '</b><code>' + esc(c.p) + '</code></div>';
+  }).join('') + '</div><div class="sheet-actions"><button class="btn" id="btnCopyCreds">انسخ الكل</button></div>';
+  const b = el('btnCopyCreds');
+  if (b) b.onclick = function () {
+    const txt = NEWCREDS.map(function (c) { return c.u + '  ' + c.p; }).join('\n');
+    const done = function () { toast('اتنسخوا'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done).catch(function () { toast('مقدرتش أنسخ'); });
+    else toast('مقدرتش أنسخ');
+  };
+}
+function renderTeam(){
+  if (AUTH.role !== 'admin') return;
+  const books = lib.books;
+  const all = [];
+  books.forEach(function (b) { b.customers.forEach(function (c) { all.push({ b: b, c: c }); }); });
+  const calls = all.reduce(function (a, x) { return a + x.c.calls.length; }, 0);
+  const users = Object.keys(USERS.users).map(function (k) { return USERS.users[k]; }).filter(function (u) { return u.role !== 'admin'; });
+  el('teamCards').innerHTML = [
+    ['', users.length, 'يوزر'],
+    ['', all.length, 'عميل'],
+    ['teal', calls, 'مكالمة متسجلة'],
+    ['', books.length, 'شيت']
+  ].map(function (x) { return '<div class="stat ' + x[0] + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></div>'; }).join('');
+
+  el('teamBooks').innerHTML = books.length ? books.map(function (b) {
+    const n = b.customers.length;
+    const cl = b.customers.reduce(function (a, c) { return a + c.calls.length; }, 0);
+    const owners = {};
+    b.customers.forEach(function (c) { if (c.owner) owners[c.owner] = (owners[c.owner] || 0) + 1; });
+    return '<div class="cust"><span class="avatar">' + esc(initials(b.name)) + '</span>' +
+      '<span class="cust-main"><span class="cust-name">' + esc(b.name) + '</span>' +
+      '<span class="cust-sub">' + n + ' عميل · ' + cl + ' مكالمة · ' + Object.keys(owners).length + ' يوزر</span></span>' +
+      '<span class="pill ' + (cl ? 'interested' : 'new') + '">' + (cl ? 'فيه مكالمات' : 'لسه') + '</span></div>';
+  }).join('') : '<div class="empty" style="padding:16px 0">مفيش شيت مرفوع لسه.</div>';
+
+  const rows = users.map(function (u) {
+    const k = uKey(u.u);
+    const mine = all.filter(function (x) { return x.c.owner === k; });
+    const cl = mine.reduce(function (a, x) { return a + x.c.calls.length; }, 0);
+    return '<div class="urow"><div class="umain"><b>' + esc(u.u) + '</b><span>' + mine.length + ' عميل · ' + cl + ' مكالمة</span></div>' +
+      '<button class="btn ghost sm" data-reset="' + esc(k) + '">باسورد جديد</button></div>';
+  }).join('');
+  const orphans = all.filter(function (x) { return !x.c.owner; }).length;
+  el('teamUsers').innerHTML = (rows || '<div class="empty" style="padding:16px 0">مفيش يوزرز لسه — ارفع شيت فيه عمود أسماء اليوزرز.</div>') +
+    (orphans ? '<div class="urow"><div class="umain"><b>بدون يوزر</b><span>' + orphans + ' عميل مش متسجل باسم حد — الأدمن بس اللي بيشوفهم</span></div></div>' : '');
+  renderCreds();
+}
+
+function escX(s){
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; })
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+}
+function sheetXml(rows, widths){
+  const cols = (widths && widths.length) ? '<cols>' + widths.map(function (w, i) {
+    return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
+  }).join('') + '</cols>' : '';
+  const body = rows.map(function (r, ri) {
+    const cells = r.map(function (v, ci) {
+      if (v === '' || v == null) return '';
+      const ref = colLetter(ci) + (ri + 1);
+      if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"><v>' + v + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + escX(v) + '</t></is></c>';
+    }).join('');
+    return '<row r="' + (ri + 1) + '">' + cells + '</row>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews>' + cols + '<sheetData>' + body + '</sheetData></worksheet>';
+}
+function buildXlsx(sheets){
+  const enc = new TextEncoder();
+  const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    sheets.map(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>';
+  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>' +
+    sheets.map(function (s, i) { return '<sheet name="' + escX(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>';
+  const wbr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+    '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/></styleSheet>';
+  const files = [
+    { name: '[Content_Types].xml', data: enc.encode(ct) },
+    { name: '_rels/.rels', data: enc.encode(rels) },
+    { name: 'xl/workbook.xml', data: enc.encode(wb) },
+    { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(wbr) },
+    { name: 'xl/styles.xml', data: enc.encode(styles) }
+  ];
+  sheets.forEach(function (s, i) { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: enc.encode(sheetXml(s.rows, s.widths)) }); });
+  return buildZip(files);
+}
+function exportCombined(){
+  if (AUTH.role !== 'admin') return;
+  const books = lib.books;
+  if (!books.length) return toast('مفيش شيت مرفوع لسه');
+  const all = [];
+  books.forEach(function (b) { b.customers.forEach(function (c) { all.push({ b: b.name, c: c }); }); });
+  const lab = function (k) { return STATUS[k] ? STATUS[k].label : String(k || ''); };
+  const uname = function (c) { return c.owner ? (c.ownerName || uLabel(c.owner)) : 'بدون يوزر'; };
+  const sum = [['اليوزر', 'عدد العملاء', 'اتصل بيهم', 'مكالمات', 'ماردش', 'مهتم', 'مش مهتم', 'معاودة', 'مشترك بالفعل', 'تم الاشتراك', 'رقم غلط']];
+  const byUser = {};
+  all.forEach(function (x) { const k = uname(x.c); (byUser[k] = byUser[k] || []).push(x); });
+  Object.keys(byUser).sort(function (a, b) { return byUser[b].length - byUser[a].length; }).forEach(function (k) {
+    const arr = byUser[k];
+    const st = function (s) { return arr.filter(function (x) { return x.c.status === s; }).length; };
+    sum.push([k, arr.length, arr.filter(function (x) { return x.c.calls.length; }).length,
+      arr.reduce(function (a, x) { return a + x.c.calls.length; }, 0),
+      st('noanswer'), st('interested'), st('notinterested'), st('callback'), st('alreadysub'), st('subscribed'), st('wrong')]);
+  });
+  const cust = [['الشيت', 'اليوزر', 'الاسم', 'الرقم', 'الحالة', 'عدد المكالمات', 'نتيجة آخر مكالمة', 'تاريخ آخر مكالمة', 'الكومنت']];
+  all.forEach(function (x) {
+    const c = x.c, last = c.calls.length ? c.calls[c.calls.length - 1] : null;
+    cust.push([x.b, uname(c), c.name || '', c.phone || c.raw || '', c.valid ? lab(c.status) : 'رقم غلط',
+      c.calls.length, last ? lab(last.result) : '', last ? fmtFull(last.t) : '', c.comment || '']);
+  });
+  const calls = [['الشيت', 'اليوزر', 'الاسم', 'الرقم', 'النتيجة', 'الملاحظة', 'التاريخ']];
+  all.forEach(function (x) {
+    x.c.calls.forEach(function (cl) {
+      calls.push([x.b, uname(x.c), x.c.name || '', x.c.phone || x.c.raw || '', lab(cl.result), cl.note || '', fmtFull(cl.t)]);
+    });
+  });
+  const bytes = buildXlsx([
+    { name: 'الملخص', rows: sum, widths: [20, 12, 12, 10, 10, 10, 10, 10, 14, 12, 10] },
+    { name: 'العملاء', rows: cust, widths: [18, 16, 22, 16, 14, 10, 16, 18, 40] },
+    { name: 'المكالمات', rows: calls, widths: [18, 16, 22, 16, 12, 40, 18] }
+  ]);
+  downloadBlob('ملف-مجمّع-كل-الشيتات-' + new Date().toISOString().slice(0, 10) + '.xlsx',
+    new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  toast('اتنزل الملف المجمّع');
+}
+
+async function addUserClick(){
+  const inp = el('newUserName');
+  const name = inp.value.trim();
+  if (!name) return toast('اكتب اسم اليوزر');
+  if (USERS.users[uKey(name)]) return toast('اليوزر ده موجود بالفعل');
+  const p = genPass();
+  await createUser(name, p, 'user');
+  NEWCREDS = [{ u: name, p: p }].concat(NEWCREDS).slice(0, 400);
+  inp.value = '';
+  renderTeam();
+  toast('اتضاف ' + name);
+}
+async function resetClick(k){
+  const u = USERS.users[k];
+  if (!u) return;
+  if (!confirm('باسورد جديد لـ «' + u.u + '»؟ الباسورد القديم مش هيفتح.')) return;
+  const p = genPass();
+  await createUser(u.u, p, u.role);
+  NEWCREDS = [{ u: u.u, p: p }].concat(NEWCREDS).slice(0, 400);
+  renderTeam();
+  toast('باسورد جديد لـ ' + u.u);
+}
+function bindAdminExtras(){
+  const sel = el('userColSel');
+  const ap = el('btnApplyUserCol');
+  if (ap && sel) ap.addEventListener('click', function () {
+    const sh = state.sheet;
+    if (!sh || !sh.headers) return toast('ارفع شيت الأول');
+    if (sel.value === '') return toast('اختار عمود');
+    const n = reassignOwners(+sel.value);
+    toast(n + ' عميل اتظبط اسم اليوزر بتاعه');
+    syncUsersFromBooks();
+  });
+  const cb = el('btnCombined'); if (cb) cb.addEventListener('click', exportCombined);
+  const au = el('btnAddUser'); if (au) au.addEventListener('click', addUserClick);
+  document.addEventListener('click', function (e) {
+    const r = e.target.closest('[data-reset]');
+    if (r) { e.preventDefault(); resetClick(r.dataset.reset); }
+  });
+}
+
+/* ===== التشغيل ===== */
+loadUsers();
+el('authForm').addEventListener('submit', authSubmit);
+el('btnLogout').addEventListener('click', logout);
+(function start(){
+  const k = getSession();
+  if (k) { enterApp(k); return; }
+  authScreen(adminExists() ? 'login' : 'setup');
+})();
 
 </script>
 </body>
