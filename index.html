@@ -282,6 +282,22 @@ textarea:focus{border-color:var(--teal);background:#fff}
 html.has3d .authwrap{background:transparent}
 html.has3d .authwrap::before,html.has3d .authwrap::after{opacity:.18}
 body:has(#appWrap:not([hidden])) #bg3d{display:none}
+
+/* brand palette carried into the app shell */
+.top{background:linear-gradient(180deg,#f1fafc 0%,rgba(255,255,255,.96) 100%);border-bottom-color:#d9e9f2}
+.brand h1{background:var(--brandgrad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.logo{border-color:#d9e9f2;box-shadow:0 2px 8px rgba(8,145,178,.16)}
+.chip.on{background:var(--brandgrad);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(8,145,178,.28)}
+.chips .chip{color:var(--ink2)}
+.cust{border-color:#e3ebf4}
+.cust:active{background:#f4fafd}
+.searchrow input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(8,145,178,.12)}
+.tabs button.on{color:var(--teal-ink)}
+.tabs button.on svg{stroke:var(--teal-ink)}
+.card,.stat,.kpi{border-color:#e3ebf4}
+.btn.primary{background:var(--brandgrad);border-color:transparent}
+h2,h3{color:var(--ink)}
+.meta-line b{color:var(--teal-ink)}
 </style>
 </head>
 <body>
@@ -289,7 +305,7 @@ body:has(#appWrap:not([hidden])) #bg3d{display:none}
 <canvas id="bg3d" aria-hidden="true"></canvas>
 <div class="authwrap" id="authWrap" hidden>
   <div class="authcard">
-    <div class="authlogo"><svg class="mqlogo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mqlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#1D4ED8"/></linearGradient></defs><g fill="none" stroke="url(#mqlg)" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="36" stroke-width="9"/><path d="M70 70 L88 88" stroke-width="9"/><path d="M36 61 V38 L50 52 L64 38 V61" stroke-width="7"/></g></svg></div>
+    <div class="authlogo"><img class="mqlogo" alt="Master Call" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMwODkxQjIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxRDRFRDgiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48ZyBmaWxsPSJub25lIiBzdHJva2U9InVybCgjZykiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMzYiIHN0cm9rZS13aWR0aD0iOSIvPjxwYXRoIGQ9Ik03MCA3MCBMODggODgiIHN0cm9rZS13aWR0aD0iOSIvPjxwYXRoIGQ9Ik0zNiA2MSBWMzggTDUwIDUyIEw2NCAzOCBWNjEiIHN0cm9rZS13aWR0aD0iNyIvPjwvZz48L3N2Zz4="></div>
     <div class="authlock">
       <div class="l1">Mostafa Qassem CO</div>
       <div class="l2">Apps Developer</div>
@@ -322,7 +338,7 @@ body:has(#appWrap:not([hidden])) #bg3d{display:none}
 
 <header class="top">
   <div class="brand">
-    <div class="logo"><svg class="mqlogo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mqlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#1D4ED8"/></linearGradient></defs><g fill="none" stroke="url(#mqlg)" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="36" stroke-width="9"/><path d="M70 70 L88 88" stroke-width="9"/><path d="M36 61 V38 L50 52 L64 38 V61" stroke-width="7"/></g></svg></div>
+    <div class="logo"><img class="mqlogo" alt="Master Call" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMwODkxQjIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxRDRFRDgiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48ZyBmaWxsPSJub25lIiBzdHJva2U9InVybCgjZykiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMzYiIHN0cm9rZS13aWR0aD0iOSIvPjxwYXRoIGQ9Ik03MCA3MCBMODggODgiIHN0cm9rZS13aWR0aD0iOSIvPjxwYXRoIGQ9Ik0zNiA2MSBWMzggTDUwIDUyIEw2NCAzOCBWNjEiIHN0cm9rZS13aWR0aD0iNyIvPjwvZz48L3N2Zz4="></div>
     <div>
       <h1>ماستر كول</h1>
       <p>Mostafa Qassem CO · Apps Developer</p>
