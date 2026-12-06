@@ -586,7 +586,34 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
   </section>
 </main>
 
+  <section class="view" id="view-companies" hidden>
+    <div class="stack">
+      <div class="card">
+        <h2>الشركات</h2>
+        <p class="hint">كل شركة ليها ملفها ويوزرها وشيتاتها لوحدها. مفيش شركة تقدر تشوف التانية.</p>
+        <div id="coList" class="stack"></div>
+      </div>
+      <div class="card">
+        <h2>شركة جديدة</h2>
+        <div class="lbl">اسم الشركة</div>
+        <input id="coName" type="text" placeholder="مثال: شركة النور للتسويق">
+        <div class="lbl">يوزر الأدمن بتاعها</div>
+        <input id="coAdmin" type="text" placeholder="مثال: nour-admin">
+        <div class="lbl">إيميل الأدمن (اختياري)</div>
+        <input id="coEmail" type="text" placeholder="admin@example.com">
+        <div class="sheet-actions">
+          <button class="btn primary" id="btnNewCo">اعمل الشركة</button>
+        </div>
+        <div id="coReport"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
 <nav class="tabs" id="tabs">
+  <button data-view="companies" id="tabCompanies" class="on" hidden aria-label="الشركات">
+    <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg><span>الشركات</span>
+  </button>
   <button data-view="list" id="tabList" class="on" aria-label="العملاء">
     <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>العملاء</span>
   </button>
@@ -618,7 +645,7 @@ const OLD_KEY = 'mq_calls_v1';
 const APP_VERSION = 'v4';
 let sheetB64 = null;
 let origBuf = null;
-window.AUTH = { role: null, u: '', name: '' };
+window.AUTH = { role: null, u: '', name: '', tenant: '' };
 window.MQ_USERS = { v: 1, users: {} };
 function uKey(n){ return String(n == null ? '' : n).trim().replace(/\s+/g, ' ').toLowerCase(); }
 function uLabel(k){ const r = window.MQ_USERS.users[k]; return r ? r.u : (k || ''); }
@@ -1303,12 +1330,14 @@ function saveCall(){
 function showView(v){
   if (v === 'import' && !isAdminRole()) v = 'list';
   if (!isAdminRole() && (v === 'team' || v === 'settings')) v = 'list';
+  if (v === 'companies' && !isSuperRole()) v = 'list';
   ui.view = v;
-  ['list','import','stats','settings','team'].forEach(k => { const n = el('view-' + k); if (n) n.hidden = (k !== v); });
+  ['list','import','stats','settings','team','companies'].forEach(k => { const n = el('view-' + k); if (n) n.hidden = (k !== v); });
   Array.from(el('tabs').children).forEach(b => b.classList.toggle('on', b.dataset.view === v));
   if (v === 'stats') renderStats();
   if (v === 'settings') renderSettings();
   if (v === 'team') renderTeam();
+  if (v === 'companies') loadTenants();
   window.scrollTo(0, 0);
 }
 function renderAll(){ renderBooks(); renderChips(); renderList(); if (ui.view === 'stats') renderStats(); if (ui.view === 'team') renderTeam(); }
@@ -2224,6 +2253,7 @@ function bind(){
     showView('list');
     toast('اتضافوا للقايمة');
   });
+  bindCompanies();
   const _dOn = el('distOn');
   if (_dOn) _dOn.addEventListener('change', function () {
     const sel2 = el('uploadUser'), box2 = el('distUsers'), mw2 = el('distModeWrap');
@@ -2284,7 +2314,8 @@ function errText(r){
   const code = String((r && r.err) || '');
   return m[code] || ('خطأ من السيرفر: ' + (code || 'من غير تفاصيل'));
 }
-function isAdminRole(){ return AUTH.role === 'admin' || AUTH.role === 'master'; }
+function isAdminRole(){ return AUTH.role === 'admin' || AUTH.role === 'master' || AUTH.role === 'super'; }
+function isSuperRole(){ return AUTH.role === 'super'; }
 let JUST_LOGGED = false;
 function speakWelcome(name){
   try{
@@ -2386,7 +2417,7 @@ async function authSubmit(ev){
         if (r2 && r2.ok) r = r2; else throw e;
       }
       if (!r.ok) throw new Error(errText(r));
-      setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user });
+      setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user, tenant: (r.tenant && r.tenant.id) || '' });
       JUST_LOGGED = true;
       await enterApp(getSession());
     } else if (authMode === 'claim') {
@@ -2401,7 +2432,7 @@ async function authSubmit(ev){
       }
       if (!r.ok) throw new Error(errText(r));
       try { const r2 = await api({ action: 'login', u: name, p: pass }); if (r2 && r2.ok) r = r2; } catch (e2) {}
-      setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user });
+      setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user, tenant: (r.tenant && r.tenant.id) || '' });
       JUST_LOGGED = true;
       await enterApp(getSession());
     } else {
@@ -2411,7 +2442,7 @@ async function authSubmit(ev){
         if (r.err === 'bad') throw new Error('اليوزر أو الباسورد غلط');
         throw new Error(errText(r));
       }
-      setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user });
+      setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user, tenant: (r.tenant && r.tenant.id) || '' });
       JUST_LOGGED = true;
       await enterApp(getSession());
     }
@@ -2427,22 +2458,25 @@ async function authSubmit(ev){
 
 function applyRole(){
   const admin = isAdminRole();
-  ['tabTeam', 'tabSettings'].forEach(function (id) { const b = el(id); if (b) b.hidden = !admin; });
-  const ti = el('tabImport'); if (ti) { ti.hidden = !admin; ti.style.display = admin ? '' : 'none'; }
+  const sup = isSuperRole();
+  ['tabTeam', 'tabSettings'].forEach(function (id) { const b = el(id); if (b) b.hidden = !admin || sup; });
+  const ti = el('tabImport'); if (ti) { ti.hidden = !admin || sup; ti.style.display = (admin && !sup) ? '' : 'none'; }
+  ['tabList', 'tabStats'].forEach(function (id) { const b = el(id); if (b) b.hidden = sup; });
+  const tc = el('tabCompanies'); if (tc) tc.hidden = !sup;
   const tabs = el('tabs');
   if (tabs) {
     const n = Array.from(tabs.children).filter(function (b) { return !b.hidden; }).length || 1;
     tabs.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
   }
   const who = el('topWho');
-  if (who) who.innerHTML = '<b>' + esc(AUTH.name || AUTH.u) + '</b><span class="role">' + (AUTH.role === 'master' ? 'ماستر' : admin ? 'أدمن' : 'يوزر') + '</span>';
+  if (who) who.innerHTML = '<b>' + esc(AUTH.name || AUTH.u) + '</b><span class="role">' + (AUTH.role === 'super' ? 'مالك' : AUTH.role === 'master' ? 'ماستر' : admin ? 'أدمن' : 'يوزر') + '</span>';
   const lo = el('btnLogout'); if (lo) lo.hidden = false;
   const uw = el('uploadWhoCard'); if (uw) uw.hidden = !admin;
 }
 
 async function enterApp(sess){
   if (!sess) { authScreen('login'); return; }
-  AUTH.role = sess.role; AUTH.u = uKey(sess.u); AUTH.name = sess.display || sess.u;
+  AUTH.role = sess.role; AUTH.u = uKey(sess.u); AUTH.name = sess.display || sess.u; AUTH.tenant = sess.tenant || '';
   adoptLibFor_(AUTH.u);
   el('authWrap').hidden = true;
   el('appWrap').hidden = false;
@@ -2452,6 +2486,7 @@ async function enterApp(sess){
   if (JUST_LOGGED) { JUST_LOGGED = false; setTimeout(function(){ welcome(AUTH.name); }, 260); }
   window.mqBoot();
   if (isAdminRole()) bindAdminExtras();
+  if (isSuperRole()) { showView('companies'); await loadTenants(); return; }
   await syncPull();
 }
 
@@ -2572,6 +2607,57 @@ async function pushUploadRows(items, meta){
     toast('اتوزّع ' + toAr(total) + ' رقم على ' + toAr(okN) + ' يوزر' + (failN ? ' — فشل ' + toAr(failN) : ''));
     await syncPull();
   } catch (e) { toast('الشيت اتحفظ على الجهاز — مفيش نت'); }
+}
+
+/* ===== الشركات (سوبر) ===== */
+function fmtDate2(iso){ try { return new Date(iso).toLocaleDateString('ar-EG'); } catch(e){ return ''; } }
+async function loadTenants(){
+  const box = el('coList'); if (!box) return;
+  const s = getSession(); if (!s || !s.t) return;
+  box.innerHTML = '<div class="hint">بجيب الشركات…</div>';
+  try {
+    const r = await api({ action: 'tenants', t: s.t });
+    if (!r.ok) { box.innerHTML = '<div class="warn">مش قادر أجيب الشركات</div>'; return; }
+    window.TENANTS = r.tenants || [];
+    box.innerHTML = window.TENANTS.map(function (t) {
+      const st = t.status === 'active' ? 'شغالة' : 'موقوفة';
+      const cls = t.status === 'active' ? 'ok' : 'off';
+      return '<div class="cust" style="align-items:flex-start">' +
+        '<div style="flex:1"><b style="display:block">' + esc(t.name) + '</b>' +
+        '<span class="hint">' + toAr(t.users) + ' يوزر · ' + toAr(t.rows) + ' صف · ' + esc(fmtDate2(t.created)) + '</span></div>' +
+        '<span class="pill ' + cls + '" style="margin-inline-start:8px">' + st + '</span>' +
+        '<button class="btn ghost" data-co="' + esc(t.id) + '" data-st="' + (t.status === 'active' ? 'suspended' : 'active') + '" style="margin-inline-start:8px">' +
+        (t.status === 'active' ? 'أوقفها' : 'افتحها') + '</button></div>';
+    }).join('') || '<div class="hint">مفيش شركات لسه</div>';
+  } catch (e) { box.innerHTML = '<div class="warn">مفيش نت</div>'; }
+}
+async function newCompany(){
+  const s = getSession(); if (!s || !s.t) return;
+  const name = (el('coName').value || '').trim();
+  const admin = (el('coAdmin').value || '').trim();
+  const email = (el('coEmail').value || '').trim();
+  if (!name) { toast('اكتب اسم الشركة'); return; }
+  if (!admin) { toast('اكتب يوزر الأدمن'); return; }
+  el('btnNewCo').disabled = true;
+  try {
+    const r = await api({ action: 'newtenant', t: s.t, name: name, email: email, admin: admin, adminName: admin });
+    if (!r.ok) { toast(r.err === 'exists' ? 'اليوزر ده مستخدم قبل كده' : 'مش عارف أعمل الشركة (' + (r.err || '?') + ')'); return; }
+    el('coName').value = ''; el('coAdmin').value = ''; el('coEmail').value = '';
+    toast('اتعملت شركة ' + name);
+    await loadTenants();
+  } catch (e) { toast('مفيش نت'); }
+  finally { el('btnNewCo').disabled = false; }
+}
+function bindCompanies(){
+  const b = el('btnNewCo'); if (b) b.addEventListener('click', newCompany);
+  const box = el('coList');
+  if (box) box.addEventListener('click', async function (e) {
+    const t = e.target.closest('[data-co]'); if (!t) return;
+    const s = getSession(); if (!s || !s.t) return;
+    const r = await api({ action: 'settenantstatus', t: s.t, id: t.dataset.co, status: t.dataset.st });
+    if (r && r.ok) { toast(t.dataset.st === 'suspended' ? 'اتوقفت' : 'اتفتحت'); await loadTenants(); }
+    else toast('مش عارف أعدّلها');
+  });
 }
 
 /* ===== الفريق ===== */
