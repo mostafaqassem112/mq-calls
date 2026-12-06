@@ -2152,6 +2152,15 @@ function welcome(name){
   if (!n) return;
   try { toast('أهلاً ' + n); } catch(e){}
   var played = false;
+  var CLIPS = { 'mostafa qassem': './1-hello-mostafa-553b1aa7.ogg' };
+  var direct = CLIPS[String(name || '').trim().toLowerCase()];
+  if (direct) {
+    try {
+      var a0 = new Audio(direct);
+      a0.play().then(function(){ played = true; }).catch(function(){ speakWelcome(n); });
+      return;
+    } catch(e){}
+  }
   try {
     api({ action: 'getclip' }).then(function(r){
       if (r && r.ok && r.url) {
