@@ -448,6 +448,19 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
         <h2>الشيت ده لمين؟</h2>
         <p class="hint">اختار اليوزر صاحب الشيت. هو بس اللي هيشوف الصفوف دي على موبايله — الأدمن بيشوف الكل.</p>
         <select id="uploadUser" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px;background:#fff;font-size:15px"></select>
+        <div id="distWrap" hidden style="margin-top:14px;border-top:1px dashed #e3ded9;padding-top:12px">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;cursor:pointer">
+            <input type="checkbox" id="distOn" style="width:20px;height:20px">
+            <span>وزّع على أكتر من يوزر في مرة واحدة</span>
+          </label>
+          <div id="distUsers" class="dist-users" hidden style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
+          <div id="distModeWrap" hidden style="margin-top:10px">
+            <select id="distMode" style="width:100%;min-height:44px;border:1px solid #ddd9d6;border-radius:12px;padding:10px;background:#fff;font-size:15px">
+              <option value="split">اقسم الأرقام بالتساوي عليهم</option>
+              <option value="all">نفس الأرقام لكل واحد فيهم</option>
+            </select>
+          </div>
+        </div>
       </div>
       <div class="card">
         <h2>ارمي الشيت هنا</h2>
@@ -2211,6 +2224,13 @@ function bind(){
     showView('list');
     toast('اتضافوا للقايمة');
   });
+  const _dOn = el('distOn');
+  if (_dOn) _dOn.addEventListener('change', function () {
+    const sel2 = el('uploadUser'), box2 = el('distUsers'), mw2 = el('distModeWrap');
+    if (sel2) sel2.hidden = !!_dOn.checked;
+    if (box2) box2.hidden = !_dOn.checked;
+    if (mw2) mw2.hidden = !_dOn.checked;
+  });
   el('btnBackup').addEventListener('click', backup);
   el('restoreInput').addEventListener('change', e => { const f = e.target.files[0]; if (f) restore(f); e.target.value = ''; });
   el('btnExportCsv').addEventListener('click', exportCsv);
@@ -2499,19 +2519,57 @@ function srvCall(c, status, note){
     .then(function (r) { if (r && r.ok === false && r.err === 'auth') { clearSession(); authScreen('login'); } })
     .catch(function () { toast('النتيجة اتحفظت على الجهاز — مش اتزامنت مع السيرفر'); });
 }
-async function pushUploadRows(items, meta){
+function distTargets_(){
   const sel = el('uploadUser');
-  const target = isAdminRole() ? (sel ? sel.value : '') : ((window.AUTH && (AUTH.u || AUTH.name)) || '');
-  if (!target) { if (isAdminRole()) toast('اختار اليوزر الأول عشان الشيت يوصل له'); else toast('مش عارف أرفع الشيت — اقفل وافتح تاني'); return; }
+  if (!isAdminRole()) return [(window.AUTH && (AUTH.u || AUTH.name)) || ''];
+  const on = el('distOn');
+  if (on && on.checked) {
+    const box = el('distUsers');
+    const picked = box ? Array.prototype.slice.call(box.querySelectorAll('input[type=checkbox]:checked')).map(function (i) { return i.value; }) : [];
+    return picked;
+  }
+  return sel && sel.value ? [sel.value] : [];
+}
+function splitEven_(arr, n){
+  const out = []; let i = 0;
+  const base = Math.floor(arr.length / n), extra = arr.length % n;
+  for (let k = 0; k < n; k++) {
+    const take = base + (k < extra ? 1 : 0);
+    out.push(arr.slice(i, i + take)); i += take;
+  }
+  return out;
+}
+async function pushUploadRows(items, meta){
+  const targets = distTargets_();
+  if (!targets.length) {
+    if (isAdminRole()) toast(el('distOn') && el('distOn').checked ? 'اختار اليوزرز اللي هياخدوا الشيت' : 'اختار اليوزر الأول عشان الشيت يوصل له');
+    else toast('مش عارف أرفع الشيت — اقفل وافتح تاني');
+    return;
+  }
   const s = getSession(); if (!s || !s.t) return;
-  const rows = items.map(function (it) {
+  const mapRow = function (it) {
     const n = normalizePhone(it.raw);
     return { name: it.name || '', phone: n.valid ? n.phone : String(it.raw || ''), raw: it.raw || '' };
-  });
+  };
   try {
-    const r = await api({ action: 'push', t: s.t, user: target, name: (meta && meta.name) || target, rows: rows });
-    if (!r.ok) { toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل (' + (r.err || '?') + ')'); return; }
-    toast('اترفع ' + r.rows + ' صف على حساب ' + target);
+    if (targets.length === 1) {
+      const rows = items.map(mapRow);
+      const r = await api({ action: 'push', t: s.t, user: targets[0], name: (meta && meta.name) || targets[0], rows: rows });
+      if (!r.ok) { toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل (' + (r.err || '?') + ')'); return; }
+      toast('اترفع ' + r.rows + ' صف على حساب ' + targets[0]);
+      await syncPull();
+      return;
+    }
+    const mode = (el('distMode') && el('distMode').value) || 'split';
+    const chunks = mode === 'all' ? targets.map(function () { return items; }) : splitEven_(items, targets.length);
+    let okN = 0, failN = 0, total = 0;
+    for (let i = 0; i < targets.length; i++) {
+      const rows = (chunks[i] || []).map(mapRow);
+      if (!rows.length) continue;
+      const r = await api({ action: 'push', t: s.t, user: targets[i], name: (meta && meta.name) || targets[i], rows: rows });
+      if (r && r.ok) { okN++; total += rows.length; } else failN++;
+    }
+    toast('اتوزّع ' + toAr(total) + ' رقم على ' + toAr(okN) + ' يوزر' + (failN ? ' — فشل ' + toAr(failN) : ''));
     await syncPull();
   } catch (e) { toast('الشيت اتحفظ على الجهاز — مفيش نت'); }
 }
@@ -2526,6 +2584,20 @@ function refreshUploadUsers(){
     return '<option value="' + esc(u.u) + '">' + esc(u.u) + (u.claimed ? '' : ' (لسه مادخلش)') + '</option>';
   }).join('');
   if (cur) sel.value = cur;
+  const wrap = el('distWrap'), box = el('distUsers');
+  if (wrap && box) {
+    wrap.hidden = !isAdminRole() || list.length < 2;
+    const prev = {};
+    Array.prototype.slice.call(box.querySelectorAll('input[type=checkbox]')).forEach(function (i) { prev[i.value] = i.checked; });
+    box.innerHTML = list.map(function (u) {
+      const k = uKey(u.u);
+      return '<label class="dist-chip" style="display:flex;align-items:center;gap:6px;border:1px solid #ddd9d6;border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer">' +
+        '<input type="checkbox" value="' + esc(u.u) + '"' + (prev[u.u] ? ' checked' : '') + ' style="width:18px;height:18px">' +
+        '<span>' + esc(u.u) + '</span></label>';
+    }).join('');
+    const on = el('distOn');
+    if (on) { sel.hidden = !!on.checked; box.hidden = !on.checked; const mw = el('distModeWrap'); if (mw) mw.hidden = !on.checked; }
+  }
 }
 function renderTeam(){
   if (!isAdminRole()) return;
