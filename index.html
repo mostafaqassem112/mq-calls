@@ -2059,7 +2059,7 @@ function boot(){
   const h = (location.hash || '').replace('#', '');
   if (['list', 'import', 'stats', 'settings'].indexOf(h) >= 0) showView(h);
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('sw.js?v=5', { updateViaCache: 'none' })
       .then(function (r) { if (r && r.update) r.update(); })
       .catch(function () {});
   }
