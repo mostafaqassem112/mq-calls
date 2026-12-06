@@ -388,6 +388,11 @@ textarea:focus{border-color:var(--teal);background:#fff}
       <div class="sheet-actions"><button class="btn primary wide" id="btnCombined">نزّل الملف المجمّع (كل الشيتات + كل المكالمات)</button></div>
     </div>
     <div class="card" style="margin-top:12px">
+      <h2>مقارنة اليوزرز</h2>
+      <p class="hint">كل يوزر جنب التاني: عدد عملائه، اللي اتصل بيهم، نسبة الرد، والمهتمين والمتابعة.</p>
+      <div id="teamCompare"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
       <h2>الفريق</h2>
       <p class="hint">كل يوزر بيدخل باسمه وبيشوف ويرفع شيته بس. الأدمن بيعمل يوزرز، بيرقّي حد أدمن، بيرفع شيت لأي حد، وبيبعت/بينزّل شيت أي حد لوحده أو الكل مرة واحدة.</p>
       <div class="list" id="teamUsers"></div>
@@ -2299,9 +2304,49 @@ function renderTeam(){
       (isAdmin ? '' : '<button class="btn ghost sm" data-deluser="' + esc(u.u) + '">حذف</button>') + '</div>';
   }).join('');
   const orphans = all.filter(function (c) { return !c.owner; }).length;
+  renderCompare();
   el('teamUsers').innerHTML = (rows || '<div class="empty" style="padding:16px 0">مفيش يوزرز لسه — ضيف يوزر من تحت.</div>') +
     (orphans ? '<div class="urow"><div class="umain"><b>بدون يوزر</b><span>' + orphans + ' عميل مش متسجل باسم حد</span></div></div>' : '');
   refreshUploadUsers();
+}
+
+function renderCompare(){
+  const box = el('teamCompare');
+  if (!box) return;
+  const all = state.customers;
+  const users = window.SRV_USERS.slice();
+  if (!users.length) { box.innerHTML = '<div class="empty" style="padding:16px 0">مفيش يوزرز لسه.</div>'; return; }
+  const rows = users.map(function (u) {
+    const k = uKey(u.u);
+    const mine = all.filter(function (c) { return c.owner === k; });
+    const calls = [];
+    mine.forEach(function (c) { (c.calls || []).forEach(function (x) { calls.push(x); }); });
+    const total = calls.length;
+    const noans = calls.filter(function (x) { return x.result === 'noanswer'; }).length;
+    const wrong = calls.filter(function (x) { return x.result === 'wrong'; }).length;
+    const answered = total - noans - wrong;
+    const rate = total ? Math.round(answered * 100 / total) : 0;
+    const interested = calls.filter(function (x) { return x.result === 'interested'; }).length;
+    const follow = calls.filter(function (x) { return x.result === 'callback'; }).length;
+    const sub = calls.filter(function (x) { return x.result === 'subscribed'; }).length;
+    return { u: u, n: mine.length, touched: mine.filter(function (c) { return (c.calls || []).length; }).length,
+      total: total, rate: rate, interested: interested, follow: follow, sub: sub };
+  }).sort(function (a, b) { return b.total - a.total; });
+  const head = ['اليوزر', 'عملاء', 'اتصل بيهم', 'مكالمات', 'نسبة الرد', 'مهتم', 'متابعة', 'اشترك'];
+  box.innerHTML = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">' +
+    '<thead><tr>' + head.map(function (h) { return '<th style="text-align:right;padding:8px 6px;border-bottom:1px solid #eee;color:#777;font-weight:600;white-space:nowrap">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    rows.map(function (r) {
+      return '<tr>' +
+        '<td style="padding:9px 6px;border-bottom:1px solid #f3f1ef;white-space:nowrap"><b>' + esc(r.u.u) + '</b>' + (r.u.role === 'admin' ? ' <span style="color:#999;font-size:12px">أدمن</span>' : '') + '</td>' +
+        '<td style="padding:9px 6px;border-bottom:1px solid #f3f1ef">' + r.n + '</td>' +
+        '<td style="padding:9px 6px;border-bottom:1px solid #f3f1ef">' + r.touched + '</td>' +
+        '<td style="padding:9px 6px;border-bottom:1px solid #f3f1ef">' + r.total + '</td>' +
+        '<td style="padding:9px 6px;border-bottom:1px solid #f3f1ef"><b>' + r.rate + '%</b></td>' +
+        '<td style="padding:9px 6px;border-bottom:1px solid #f3f1ef">' + r.interested + '</td>' +
+        '<td style="padding:9px 6px;border-bottom:1px solid #f3f1ef">' + r.follow + '</td>' +
+        '<td style="padding:9px 6px;border-bottom:1px solid #f3f1ef">' + r.sub + '</td>' +
+        '</tr>';
+    }).join('') + '</tbody></table></div>';
 }
 
 /* ===== ملف مجمّع: شيت واحد بكل الصفوف ===== */
