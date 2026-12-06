@@ -298,6 +298,44 @@ body:has(#appWrap:not([hidden])) #bg3d{display:none}
 .btn.primary{background:var(--brandgrad);border-color:transparent}
 h2,h3{color:var(--ink)}
 .meta-line b{color:var(--teal-ink)}
+.tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+.tabs button{padding:6px 2px}
+.tabs button.on{background:linear-gradient(180deg,rgba(8,145,178,.10),rgba(29,78,216,.06));color:var(--teal-ink)}
+
+/* ===== 3D interactive surfaces (buttons, chips, tabs) ===== */
+.btn,.chip,.tabs button,.pill,.card,.cust{transition:transform .14s cubic-bezier(.2,.8,.3,1),box-shadow .16s ease,filter .16s ease}
+.btn{background:linear-gradient(180deg,#ffffff 0%,#edf3f9 100%);border:1px solid #ccdcea;border-radius:14px;color:var(--ink);font-weight:700;
+  box-shadow:0 1px 0 #fff inset,0 -1px 0 rgba(20,35,59,.05) inset,0 2px 0 #cfdce8,0 6px 14px rgba(20,35,59,.10)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #fff inset,0 1px 0 #cfdce8,0 2px 6px rgba(20,35,59,.14)}
+.btn.primary{background:linear-gradient(180deg,#2cc0e0 0%,#0e86b0 48%,#1D4ED8 100%);border:1px solid #0b6d94;color:#fff;
+  text-shadow:0 1px 1px rgba(4,40,90,.35);
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 -2px 6px rgba(4,40,90,.35) inset,0 3px 0 #0a5f83,0 10px 20px rgba(8,145,178,.28)}
+.btn.primary:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 1px 0 #0a5f83,0 4px 10px rgba(8,145,178,.22)}
+.chip{background:linear-gradient(180deg,#ffffff,#eff5fa);border:1px solid #d5e2ee;border-radius:999px;
+  box-shadow:0 1px 0 #fff inset,0 2px 0 #d7e3ee,0 4px 10px rgba(20,35,59,.08)}
+.chip:active{transform:translateY(2px);box-shadow:0 1px 0 #fff inset,0 1px 0 #d7e3ee}
+.chip.on{background:linear-gradient(180deg,#2cc0e0 0%,#0e86b0 55%,#1D4ED8 100%);color:#fff;border-color:#0b6d94;text-shadow:0 1px 1px rgba(4,40,90,.35);
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 3px 0 #0a5f83,0 8px 16px rgba(8,145,178,.30)}
+.chip.on:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 1px 0 #0a5f83,0 4px 8px rgba(8,145,178,.22)}
+.pill{box-shadow:0 1px 0 #fff inset,0 1px 2px rgba(20,35,59,.10)}
+.pill.interested{background:linear-gradient(180deg,#eafafd,#d8f1f7);color:var(--teal-ink);border:1px solid #bfe6f0}
+.pill.answered{background:linear-gradient(180deg,#f3f6fb,#e8edf6);border:1px solid #d9e2ee}
+.pill.new{background:linear-gradient(180deg,#f7fafd,#eaf1f7);border:1px solid #dde7f0}
+.tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;background:linear-gradient(180deg,#fbfdff,#edf4f9);border-top:1px solid #d5e2ee;box-shadow:0 -6px 18px rgba(20,35,59,.07)}
+.tabs button{border-radius:12px;color:var(--ink3)}
+.tabs button.on{color:#fff;background:linear-gradient(180deg,#2cc0e0 0%,#0e86b0 60%,#1D4ED8 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 2px 0 #0a5f83,0 6px 12px rgba(8,145,178,.28)}
+.tabs button.on svg{stroke:#fff}
+.tabs button:active{transform:translateY(2px)}
+.card,.cust{background:linear-gradient(180deg,#ffffff,#fbfdff);border:1px solid #e0e9f2;box-shadow:0 1px 0 #fff inset,0 2px 8px rgba(20,35,59,.06)}
+
+/* ===== 3D login controls ===== */
+#authForm input{background:linear-gradient(180deg,#f6fafd 0%,#ffffff 60%);border:1px solid #cfdcea;border-radius:14px;
+  box-shadow:0 1px 2px rgba(20,35,59,.10) inset,0 1px 0 #fff,0 2px 0 #e2ebf3;
+  transition:box-shadow .16s ease,transform .14s ease,border-color .16s ease}
+#authForm input:focus{border-color:#0891B2;box-shadow:0 0 0 3px rgba(8,145,178,.16),0 1px 2px rgba(20,35,59,.06) inset,0 2px 0 #cfe3ef;transform:translateY(-1px)}
+#authBtn{letter-spacing:.3px}
+#authBtn:active{transform:translateY(3px) scale(.995)}
 </style>
 </head>
 <body>
