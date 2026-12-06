@@ -230,8 +230,15 @@ textarea:focus{border-color:var(--teal);background:#fff}
 
 /* ===== الدخول والفريق ===== */
 #appWrap[hidden],.authwrap[hidden]{display:none}
-.authwrap{position:fixed;inset:0;z-index:200;background:var(--sand);display:flex;align-items:flex-start;justify-content:center;padding:26px 18px;overflow:auto}
-.authcard{width:100%;max-width:392px;background:#fff;border:1px solid var(--hair);border-radius:20px;padding:24px 20px;margin:auto;box-shadow:0 18px 50px rgba(37,31,33,.10)}
+.authwrap{position:fixed;inset:0;z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:26px 18px;overflow:auto;
+  background:radial-gradient(1200px 620px at 50% -12%,#e6f4f8 0%,#f7fafc 55%,#eef4fa 100%)}
+.authwrap::before,.authwrap::after{content:"";position:absolute;width:330px;height:330px;border-radius:50%;filter:blur(64px);opacity:.45;pointer-events:none;will-change:transform;animation:mqfloat 13s ease-in-out infinite alternate}
+.authwrap::before{background:radial-gradient(circle,#0891B2 0%,transparent 70%);top:-90px;inset-inline-start:-90px}
+.authwrap::after{background:radial-gradient(circle,#1D4ED8 0%,transparent 70%);bottom:-120px;inset-inline-end:-80px;animation-delay:-6.5s}
+@keyframes mqfloat{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(0,28px,0) scale(1.08)}}
+@keyframes mqcard{from{transform:perspective(1000px) rotateX(1.4deg) rotateY(-1.6deg) translateY(0)}to{transform:perspective(1000px) rotateX(-1.1deg) rotateY(1.6deg) translateY(-7px)}}
+@media (prefers-reduced-motion:reduce){.authwrap::before,.authwrap::after,.authcard{animation:none!important}}
+.authcard{position:relative;z-index:1;width:100%;max-width:392px;background:rgba(255,255,255,.96);border:1px solid rgba(227,235,244,.9);border-radius:22px;padding:24px 20px;margin:auto;box-shadow:0 24px 60px rgba(20,35,59,.13),0 2px 0 rgba(255,255,255,.7) inset;transform-style:preserve-3d;will-change:transform;animation:mqcard 9s ease-in-out infinite alternate}
 .authlogo{width:52px;height:52px;border-radius:14px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:24px;margin:0 auto 14px}
 .authlogo{background:#fff;border:1px solid var(--hair);box-shadow:0 6px 18px rgba(8,145,178,.14);display:grid;place-items:center}
 .authlogo .mqlogo{width:46px;height:46px}
@@ -248,6 +255,10 @@ textarea:focus{border-color:var(--teal);background:#fff}
 .autherr{background:var(--red-bg);color:#b3242f;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:700;margin:12px 0 0;line-height:1.5}
 .authcard .btn{margin-top:16px}
 .authfoot{font-size:12px;color:var(--ink3);text-align:center;margin:14px 0 0;line-height:1.6}
+.authcompany{margin-top:16px;padding-top:12px;border-top:1px solid var(--hair);text-align:center;line-height:1.75}
+.authcompany .ac1{font-size:11.5px;font-weight:700;color:var(--ink2);letter-spacing:.02em}
+.authcompany .ac2{font-size:10.5px;color:var(--ink3);margin-top:2px}
+.authcompany .ac3{font-size:10px;color:var(--ink4);margin-top:3px;letter-spacing:.02em}
 .tabs button[hidden]{display:none!important}
 .top .who{display:flex;flex-direction:row;align-items:center;gap:7px;flex:none}
 .top .who b{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -292,6 +303,11 @@ textarea:focus{border-color:var(--teal);background:#fff}
       <button class="btn primary wide" id="authBtn" type="submit">دخول</button>
     </form>
     <p class="authfoot" id="authFoot"></p>
+    <div class="authcompany">
+      <div class="ac1">Mostafa Qassem CO · Apps Developer</div>
+      <div class="ac2">التطبيق ده مملوك ومصمم بواسطة الشركة — تم إنشاؤه في ديسمبر 2026</div>
+      <div class="ac3">© 2026 Mostafa Qassem CO — All rights reserved</div>
+    </div>
   </div>
 </div>
 
