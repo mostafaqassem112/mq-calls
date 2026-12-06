@@ -2070,7 +2070,7 @@ window.mqBoot = boot;
 
 <script>
 /* ===== الحسابات: السيرفر هو الأصل، والجهاز كاش ===== */
-const API_URL = 'https://script.google.com/macros/s/AKfycbwfaclwtp87VTH3ciJui6qxH5oqkTdIwMz7VEb7y1dGWNPjTq5QE0wcvxFdIOMzeQwIng/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwKwgWjqPqeeTplUqGsivB7yj6HaTPcdUBAJ5xPk5il0T9yKtOuB-gePBkDa045LlB8Mg/exec';
 const SESS_KEY = 'mq_sess_v2';
 const USERS = window.MQ_USERS;
 const AUTH = window.AUTH;
@@ -2126,7 +2126,7 @@ async function authSubmit(ev){
   authErr('');
   if (authMode === 'offline') { location.reload(); return; }
   if (!name) return authErr('اكتب اليوزر');
-  if (!pass) return authErr('اكتب الباسورد');
+  if (!pass && authMode !== 'login') return authErr('اكتب الباسورد');
   const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'لحظة…';
   try {
