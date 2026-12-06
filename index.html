@@ -1019,7 +1019,9 @@ function renderList(){
   el('listCount').textContent = ui.filter === 'new' ? ('فاضل ' + rows.length + ' رقم') : ('بتعرض ' + rows.length + ' من ' + total);
   el('listProgress').textContent = done + ' اتصلت بيهم';
   if (!total) {
-    el('list').innerHTML = '<div class="empty"><b>مفيش عملاء لسه</b>ارفع شيت من تبويب «رفع شيت» وهتلاقي القايمة هنا.</div>';
+    el('list').innerHTML = isAdminRole()
+      ? '<div class="empty"><b>مفيش عملاء لسه</b>ارفع شيت من تبويب «رفع شيت» وهتلاقي القايمة هنا.</div>'
+      : '<div class="empty"><b>مفيش شيت متخصص ليك</b>كلم الأدمن عشان يخصصلك شيت بأرقامك، وبعدها هتلاقي القايمة هنا.</div>';
     return;
   }
   if (!rows.length) {
@@ -1252,6 +1254,7 @@ function saveCall(){
 
 /* ===== التبويبات ===== */
 function showView(v){
+  if (v === 'import' && !isAdminRole()) v = 'list';
   if (!isAdminRole() && (v === 'team' || v === 'settings')) v = 'list';
   ui.view = v;
   ['list','import','stats','settings','team'].forEach(k => { const n = el('view-' + k); if (n) n.hidden = (k !== v); });
@@ -2371,6 +2374,7 @@ async function authSubmit(ev){
 function applyRole(){
   const admin = isAdminRole();
   ['tabTeam', 'tabSettings'].forEach(function (id) { const b = el(id); if (b) b.hidden = !admin; });
+  const ti = el('tabImport'); if (ti) { ti.hidden = !admin; ti.style.display = admin ? '' : 'none'; }
   const tabs = el('tabs');
   if (tabs) {
     const n = Array.from(tabs.children).filter(function (b) { return !b.hidden; }).length || 1;
