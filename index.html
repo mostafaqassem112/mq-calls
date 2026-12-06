@@ -276,10 +276,17 @@ textarea:focus{border-color:var(--teal);background:#fff}
 .creds>div:last-child{border-bottom:0;padding-bottom:0}
 .creds code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#fff;border:1px solid var(--hair);border-radius:6px;padding:2px 8px;unicode-bidi:isolate;direction:ltr}
 .teamcard .cust{cursor:default}
+
+#bg3d{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .9s ease}
+#bg3d.on{opacity:1}
+html.has3d .authwrap{background:transparent}
+html.has3d .authwrap::before,html.has3d .authwrap::after{opacity:.18}
+body:has(#appWrap:not([hidden])) #bg3d{display:none}
 </style>
 </head>
 <body>
 
+<canvas id="bg3d" aria-hidden="true"></canvas>
 <div class="authwrap" id="authWrap" hidden>
   <div class="authcard">
     <div class="authlogo"><svg class="mqlogo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mqlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#1D4ED8"/></linearGradient></defs><g fill="none" stroke="url(#mqlg)" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="36" stroke-width="9"/><path d="M70 70 L88 88" stroke-width="9"/><path d="M36 61 V38 L50 52 L64 38 V61" stroke-width="7"/></g></svg></div>
@@ -2509,6 +2516,79 @@ el('btnLogout').addEventListener('click', function () { logout(false); });
   if (sess) { await enterApp(sess); return; }
   if (!SRV) { authScreen('offline'); return; }
   authScreen(SRV.ready ? 'login' : 'setup');
+})();
+</script>
+
+<script>
+(function(){
+  try{
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var canvas = document.getElementById('bg3d');
+    if (!canvas) return;
+    var started = false;
+    function start(){
+      if (started) return; started = true;
+      import('https://unpkg.com/three@0.160.0/build/three.module.js').then(function(THREE){
+        var renderer;
+        try { renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:false, alpha:true, powerPreference:'low-power'}); }
+        catch(e){ return; }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5));
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+        var scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0xeef4fa, 0.052);
+        var camera = new THREE.PerspectiveCamera(52, window.innerWidth/window.innerHeight, 0.1, 60);
+        camera.position.set(0,0,9);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        var l1 = new THREE.DirectionalLight(0x0891B2, 1.15); l1.position.set(4,6,8); scene.add(l1);
+        var l2 = new THREE.DirectionalLight(0x1D4ED8, 0.95); l2.position.set(-6,-4,6); scene.add(l2);
+        var group = new THREE.Group(); scene.add(group);
+        var geo = new THREE.TorusGeometry(1, 0.15, 10, 40);
+        var m1 = new THREE.MeshStandardMaterial({color:0x0891B2, roughness:.34, metalness:.28});
+        var m2 = new THREE.MeshStandardMaterial({color:0x1D4ED8, roughness:.34, metalness:.28});
+        var N = window.innerWidth < 600 ? 9 : 14;
+        var items = [];
+        for (var i=0;i<N;i++){
+          var mesh = new THREE.Mesh(geo, i%2?m2:m1);
+          mesh.scale.setScalar(0.34 + Math.random()*0.6);
+          mesh.position.set((Math.random()-.5)*11, (Math.random()-.5)*9, -Math.random()*9);
+          mesh.rotation.set(Math.random()*3, Math.random()*3, Math.random()*3);
+          mesh.userData.spin = 0.15 + Math.random()*0.35;
+          mesh.userData.ph = Math.random()*6.28;
+          group.add(mesh); items.push(mesh);
+        }
+        document.documentElement.classList.add('has3d');
+        canvas.classList.add('on');
+        var px=0, py=0, tx=0, ty=0;
+        window.addEventListener('pointermove', function(e){ tx=(e.clientX/window.innerWidth-.5); ty=(e.clientY/window.innerHeight-.5); }, {passive:true});
+        var clock = new THREE.Clock(), raf = 0;
+        function loop(){
+          var t = clock.getElapsedTime();
+          px += (tx-px)*0.045; py += (ty-py)*0.045;
+          camera.position.x = px*1.7; camera.position.y = -py*1.25; camera.lookAt(0,0,0);
+          for (var i=0;i<items.length;i++){
+            var m = items[i];
+            m.rotation.x += 0.0022*m.userData.spin;
+            m.rotation.y += 0.0034*m.userData.spin;
+            m.position.y += Math.sin(t*0.7 + m.userData.ph)*0.0022;
+          }
+          group.rotation.y = t*0.05;
+          renderer.render(scene, camera);
+          raf = requestAnimationFrame(loop);
+        }
+        document.addEventListener('visibilitychange', function(){
+          if (document.hidden) cancelAnimationFrame(raf); else raf = requestAnimationFrame(loop);
+        });
+        window.addEventListener('resize', function(){
+          camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight, false);
+        });
+        loop();
+      }).catch(function(){});
+    }
+    setTimeout(function(){
+      if (window.requestIdleCallback) requestIdleCallback(start, {timeout:1200}); else setTimeout(start, 350);
+    }, 260);
+  }catch(e){}
 })();
 </script>
 </body>
