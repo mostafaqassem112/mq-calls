@@ -2132,6 +2132,39 @@ function errText(r){
   return m[code] || ('خطأ من السيرفر: ' + (code || 'من غير تفاصيل'));
 }
 function isAdminRole(){ return AUTH.role === 'admin' || AUTH.role === 'master'; }
+let JUST_LOGGED = false;
+function speakWelcome(name){
+  try{
+    if (!('speechSynthesis' in window)) return;
+    var u = new SpeechSynthesisUtterance('أهلاً ' + name);
+    var vs = [];
+    try { vs = window.speechSynthesis.getVoices() || []; } catch(e){}
+    var ar = null;
+    for (var i=0;i<vs.length;i++){ if (/^ar/i.test(vs[i].lang)) { ar = vs[i]; break; } }
+    if (ar) { u.voice = ar; u.lang = ar.lang; } else { u.lang = 'ar-EG'; }
+    u.rate = 0.95; u.pitch = 1.0; u.volume = 1.0;
+    try { window.speechSynthesis.cancel(); } catch(e){}
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function welcome(name){
+  var n = String(name || '').trim();
+  if (!n) return;
+  try { toast('أهلاً ' + n); } catch(e){}
+  var played = false;
+  try {
+    api({ action: 'getclip' }).then(function(r){
+      if (r && r.ok && r.url) {
+        try {
+          var a = new Audio(r.url);
+          a.play().then(function(){ played = true; }).catch(function(){ if (!played) speakWelcome(n); });
+          return;
+        } catch(e){}
+      }
+      speakWelcome(n);
+    }).catch(function(){ speakWelcome(n); });
+  } catch(e){ speakWelcome(n); }
+}
 function setSession(o){ try { localStorage.setItem(SESS_KEY, JSON.stringify(Object.assign({ exp: Date.now() + 60 * 864e5 }, o))); } catch (e) {} }
 function getSession(){
   try { const d = JSON.parse(localStorage.getItem(SESS_KEY) || 'null'); if (d && d.t && d.exp > Date.now()) return d; } catch (e) {}
@@ -2191,7 +2224,8 @@ async function authSubmit(ev){
         if (r2 && r2.ok) r = r2; else throw e;
       }
       if (!r.ok) throw new Error(errText(r));
-      setSession({ u: r.user, t: r.t, role: r.role, display: r.user });
+      setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user });
+      JUST_LOGGED = true;
       await enterApp(getSession());
     } else if (authMode === 'claim') {
       if (pass.length < 6) throw new Error('الباسورد ٦ حروف على الأقل');
@@ -2205,6 +2239,7 @@ async function authSubmit(ev){
       }
       if (!r.ok) throw new Error(errText(r));
       setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user });
+      JUST_LOGGED = true;
       await enterApp(getSession());
     } else {
       const r = await api({ action: 'login', u: name, p: pass });
@@ -2214,6 +2249,7 @@ async function authSubmit(ev){
         throw new Error(errText(r));
       }
       setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user });
+      JUST_LOGGED = true;
       await enterApp(getSession());
     }
   } catch (e) {
@@ -2248,6 +2284,7 @@ async function enterApp(sess){
   el('authPass').value = ''; el('authPass2').value = '';
   if (sess.role !== 'admin') ui.filter = 'all';
   applyRole();
+  if (JUST_LOGGED) { JUST_LOGGED = false; setTimeout(function(){ welcome(AUTH.name); }, 260); }
   window.mqBoot();
   if (isAdminRole()) bindAdminExtras();
   await syncPull();
