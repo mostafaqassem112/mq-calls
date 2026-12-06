@@ -1475,7 +1475,8 @@ function extractCustomers(rows){
   if (!rows.length) return { items: [], meta: null };
   let headerRow = null, phoneCol = -1, nameCol = -1, userCol = -1;
   const first = rows[0].map(x => String(x));
-  if (first.some(x => PHONE_HINT.test(x) || NAME_HINT.test(x))) {
+  const looksHeader = first.some(x => PHONE_HINT.test(x) || NAME_HINT.test(x)) && !first.some(x => normalizePhone(x).valid);
+  if (looksHeader) {
     headerRow = first;
     nameCol = pickNameCol(first);
   }
