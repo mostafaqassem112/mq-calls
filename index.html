@@ -710,7 +710,19 @@ function wipeAll(){
 function toAr(x){ return String(x).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
 function renderBooks(){
   const bar = el('bookBar'); if (!bar) return;
-  if (!lib.books.length) { bar.innerHTML = '<div class="binfo"><span>مفيش شيت لسه. ارفع شيت من «رفع شيت» وهيبدأ يديك الأرقام.</span></div>'; return; }
+  if (!lib.books.length) {
+    const n0 = visCust().length;
+    if (n0) {
+      const nm = (state && state.sheet && state.sheet.name) || (isAdminRole() ? 'شيت الفريق' : 'شيتك');
+      const at = (state && state.at) ? (' · اتحمّل ' + esc(toAr(fmtDate(state.at)))) : '';
+      bar.innerHTML = '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(nm) + '</bdi> · ' + toAr(n0) + ' عميل' + at + '</div></div>';
+    } else if (!isAdminRole()) {
+      bar.innerHTML = '<div class="binfo"><span>مفيش شيت متخصص ليك — كلم الأدمن.</span></div>';
+    } else {
+      bar.innerHTML = '<div class="binfo"><span>مفيش شيت لسه. ارفع شيت من «رفع شيت» وهيبدأ يديك الأرقام.</span></div>';
+    }
+    return;
+  }
   const tabs = lib.books.map(function (b) {
     const cnt = (isAdminRole()) ? b.customers.length : b.customers.filter(function (x) { return x.owner === window.AUTH.u; }).length;
     return '<button class="btab' + (b.id === lib.active ? ' on' : '') + '" data-book="' + b.id + '"><bdi class="bname">' + esc(b.name) + '</bdi><span class="bbadge">' + toAr(cnt) + '</span></button>';
