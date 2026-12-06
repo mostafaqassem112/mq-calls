@@ -1539,6 +1539,8 @@ function extractCustomers(rows){
   return { items: items, meta: meta };
 }
 
+
+function defOwner_( ){ try{ if(isAdminRole()) return ''; return uKey((window.AUTH && window.AUTH.u) || ''); }catch(e){ return ''; } }
 function importItems(items, meta){
   if (meta) state.sheet = meta;
   const existing = new Set(state.customers.map(c => c.phone).filter(Boolean));
@@ -1563,7 +1565,7 @@ function importItems(items, meta){
     state.customers.push({
       id: uid(), name: it.name || '', raw: it.raw, phone: n.phone, valid: n.valid,
       reason: n.reason, status: 'new', calls: [],
-      owner: it.owner ? uKey(it.owner) : '', ownerName: it.owner ? String(it.owner).trim() : ''
+      owner: it.owner ? uKey(it.owner) : defOwner_(), ownerName: it.owner ? String(it.owner).trim() : (defOwner_() ? String((window.AUTH && window.AUTH.display) || window.AUTH.u || '') : '')
     });
   });
   saveState();
