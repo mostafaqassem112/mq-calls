@@ -2414,6 +2414,8 @@ async function syncPull(){
     toast('مش قادر أجيب البيانات دلوقتي — شغال على اللي محفوظ على الجهاز');
   }
 }
+
+function fixPhone_(p){ var v=String(p==null?'':p).trim().replace(/[^0-9]/g,''); if(/^1[0125][0-9]{8}$/.test(v)) v='0'+v; return v; }
 function hydrate(r){
   window.SRV_USERS = r.users || [];
   USERS.users = {};
@@ -2432,7 +2434,7 @@ function hydrate(r){
   (r.rows || []).forEach(function (row) {
     const prev = old[row.phone];
     out.push({
-      id: prev ? prev.id : uid(), name: row.name || '', raw: row.raw || row.phone, phone: String(row.phone || ''),
+      id: prev ? prev.id : uid(), name: row.name || '', raw: row.raw || row.phone, phone: fixPhone_(row.phone),
       valid: true, reason: '', status: row.status || 'new', calls: row.calls || [], comment: row.comment || '',
       owner: uKey(row.user), ownerName: row.user || '', sheetName: row.sheet || ''
     });
