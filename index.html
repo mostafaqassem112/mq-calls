@@ -2128,6 +2128,7 @@ async function authSubmit(ev){
   if (!name) return authErr('اكتب اليوزر');
   if (!pass && authMode !== 'login') return authErr('اكتب الباسورد');
   const label = btn.textContent;
+  let switched = false;
   btn.disabled = true; btn.textContent = 'لحظة…';
   try {
     if (authMode === 'setup') {
@@ -2147,7 +2148,7 @@ async function authSubmit(ev){
     } else {
       const r = await api({ action: 'login', u: name, p: pass });
       if (!r.ok) {
-        if (r.err === 'claim') { el('authPass').value = ''; el('authPass2').value = ''; authScreen('claim'); throw new Error('أول مرة تدخل — اكتب الباسورد بتاعك'); }
+        if (r.err === 'claim') { el('authPass').value = ''; el('authPass2').value = ''; authScreen('claim'); switched = true; throw new Error('أول مرة تدخل — اكتب الباسورد بتاعك'); }
         throw new Error('اليوزر أو الباسورد غلط');
       }
       setSession({ u: r.user, t: r.t, role: r.role, display: r.display || r.user });
@@ -2158,7 +2159,8 @@ async function authSubmit(ev){
     el('authPass').value = '';
     el('authPass').focus();
   } finally {
-    btn.disabled = false; btn.textContent = label;
+    btn.disabled = false;
+    if (!switched) btn.textContent = label;
   }
 }
 
