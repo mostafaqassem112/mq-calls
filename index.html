@@ -596,6 +596,7 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
       <p class="hint">اسم اليوزر (اللي بيدخل بيه) + اسم الشخص (اللي هيظهر في «أهلاً …»). مفيش باسورد هنا — اليوزر بيكتب الباسورد بتاعه بنفسه أول مرة يدخل.</p>
       <input id="newUserName" placeholder="اسم اليوزر" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px 12px;font-size:16px">
       <input id="newPersonName" placeholder="اسم الشخص (إجباري)" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px 12px;font-size:16px;margin-top:8px">
+      <div class="hint" id="addUserErr" hidden style="color:#b3261e;font-weight:600;margin-top:8px"></div>
       <div class="sheet-actions"><button class="btn" id="btnAddUser">ضيف يوزر</button></div>
     </div>
   </section>
@@ -3320,14 +3321,18 @@ async function addUserClick(){
   const pn = el('newPersonName');
   const name = inp.value.trim();
   const person = (pn ? pn.value : '').trim();
-  if (!name) return toast('اكتب اسم اليوزر');
-  if (!person) { if (pn) pn.focus(); return toast('اكتب اسم الشخص — ده اللي هيظهر في «أهلاً …»'); }
+  const errBox = el('addUserErr');
+  const showErr = function (m) { if (errBox) { errBox.textContent = m; errBox.hidden = false; } toast(m); };
+  if (errBox) { errBox.hidden = true; errBox.textContent = ''; }
+  if (!name) { if (inp) inp.focus(); return showErr('اكتب اسم اليوزر الأول'); }
+  if (!person) { if (pn) pn.focus(); return showErr('اكتب اسم الشخص — ده اللي هيظهر في «أهلاً …»'); }
   const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
   try {
     const r = await api({ action: 'adduser', t: s.t, target: name, name: person });
     if (!r.ok) return toast(r.err === 'exists' ? 'اليوزر ده موجود بالفعل' : (r.err === 'needname' ? 'اكتب اسم الشخص' : errText(r)));
     inp.value = '';
     if (pn) pn.value = '';
+    if (errBox) { errBox.hidden = true; errBox.textContent = ''; }
     toast('اتضاف ' + person + ' (' + name + ') — هو اللي هيكتب الباسورد بتاعه أول مرة');
     await syncPull();
   } catch (e) { toast('مفيش نت'); }
