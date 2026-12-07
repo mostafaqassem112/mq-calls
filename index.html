@@ -3038,7 +3038,7 @@ function hydrate(r){
       const pb = prevBooks.find(function (b) { return b && String(b.name) === String(m.sheet) && (uKey(b.owner || '') === uKey(m.user) || !b.owner); });
       const isActive = (m === am);
       return { v: 1, id: (pb && pb.id) || uid(), name: String(m.sheet || 'الشيت'), owner: uKey(m.user), ownerName: m.user || '',
-        at: nowIso(), customers: isActive ? buildCust(rowsAll) : ((pb && pb.customers) || []), count: Number(m.count || 0),
+        at: nowIso(), customers: isActive ? buildCust(rowsAll.filter(function (r) { return uKey(r.user) === uKey(m.user) && String(r.sheet || '') === String(m.sheet || ''); })) : ((pb && pb.customers) || []), count: Number(m.count || 0),
         sheet: (pb && pb.sheet) || null, createdAt: (pb && pb.createdAt) || nowIso() };
     });
     const ab = lib.books[srvMeta.indexOf(am)] || lib.books[0] || emptyBook();
