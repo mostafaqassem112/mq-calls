@@ -855,38 +855,63 @@ async function chooseTarget(name, skipAsk){
   return null;
 }
 
-function switchBook(id){
+async function switchBook(id){
   const b = lib.books.find(function (x) { return x.id === id; });
   if (!b) return;
   lib.active = id; state = b; origBuf = null; ui.filter = 'new'; ui.q = '';
   saveState(); renderAll(); renderSettings();
+  /* الكتاب فاضي على الجهاز بس السيرفر بيقول فيه صفوف؟ بنجيب صفوفه قبل ما نقول «مفيش عملاء». */
+  try {
+    if (!(b.customers || []).length && Number(b.count || 0) > 0) {
+      const s = getSession();
+      if (s && s.t && b.owner) {
+        toast('بجيب صفوف الشيت من السيرفر...');
+        await syncPull();
+        const again = (lib.books || []).find(function (x) { return uKey(x.owner || '') === uKey(b.owner) && String(x.name) === String(b.name); });
+        if (again) { lib.active = again.id; state = again; }
+        saveState(); renderAll(); renderSettings();
+      }
+    }
+  } catch (e) {}
 }
 async function wipeBookServer_(book){
+  /* الحذف مربوط بصاحب الشيت واسم شيتُه بالظبط — مش بأسماء المالكين اللي في الذاكرة.
+     السبب: أكتر من فرع ممكن يكون عندهم شيت بنفس الاسم، والحذف بالاسم لوحده بيمسح شغل فروع تانية. */
   const s = getSession();
   if (!s || !s.t || !isAdminRole()) return { rows: 0, users: 0, failed: 0 };
+  const owner = uKey(book.owner || '');
   const shName = String((book.sheet && book.sheet.name) || book.name || '').trim();
-  const owners = {};
-  (book.customers || []).forEach(function (c) { if (c.owner) owners[c.owner] = c.ownerName || c.owner; });
-  let rows = 0, users = 0, failed = 0;
-  const keys = Object.keys(owners);
-  for (let i = 0; i < keys.length; i++) {
-    try {
-      const r = await api({ action: 'replace', t: s.t, user: owners[keys[i]], name: shName, sheet: shName, rows: [], baseUpd: bookUpd_(owners[keys[i]], shName) });
-      if (r && r.ok) { rows += (r.removed || 0); users++; } else failed++;
-    } catch (e) { failed++; }
-  }
-  return { rows: rows, users: users, failed: failed };
+  if (!owner || !shName) return { rows: 0, users: 0, failed: 1, err: 'nobook' };
+  try {
+    const r = await api({ action: 'replace', t: s.t, user: owner, name: shName, sheet: shName, rows: [], baseUpd: bookUpd_(owner, shName) });
+    if (r && r.ok) return { rows: (r.removed || 0), users: 1, failed: 0 };
+    return { rows: 0, users: 0, failed: 1, err: (r && r.err) || '?' };
+  } catch (e) { return { rows: 0, users: 0, failed: 1, err: 'net' }; }
 }
 async function deleteBook(id){
   if (!isAdminRole()) return;
   if (subBlock()) return;
   const b = lib.books.find(function (x) { return x.id === id; });
   if (!b) return;
-  const n = (b.customers || []).length;
-  if (!confirm('هتمسح شيت «' + b.name + '» (' + n + ' عميل) من الجهاز ومن السيرفر. متأكد؟')) return;
+  const owner = uKey(b.owner || '');
+  const shName = String((b.sheet && b.sheet.name) || b.name || '').trim();
+  if (!owner || !shName) { toast('الشيت ده مش مربوط بصاحب واسم شيت — مش هينفع أمسحه من السيرفر'); return; }
+  const s = getSession(); if (!s || !s.t) { toast('اقفل وافتح تاني'); return; }
+  /* عدد الصفوف الحقيقي من السيرفر قبل أي مسح — مفيش مسح على أرقام الجهاز */
+  let cnt = null;
+  try { const uc = await api({ action: 'usercount', t: s.t, user: owner }); if (uc && uc.ok) cnt = uc; } catch (e) {}
+  if (!cnt) { toast('مش قادر أتأكد من عدد صفوف الشيت على السيرفر — مش همسح'); return; }
+  const real = Number(cnt.rows || 0);
+  if (!real) { toast('السيرفر بيقول مفيش صفوف لليوزر ده — مش محتاج مسح'); return; }
+  const names = (cnt.names || []).filter(function (n) { return String(n) === shName; });
+  if (!names.length) { toast('السيرفر ملقاش شيت اسمه «' + shName + '» عند ' + (b.ownerName || owner) + ' — مش همسح'); return; }
+  const others = (cnt.names || []).filter(function (n) { return String(n) !== shName; });
+  const msg = 'هتمسح شيت «' + b.name + '» بتاع ' + (b.ownerName || owner) + ' — السيرفر بيقول ' + toAr(real) + ' صف لليوزر ده.' +
+    (others.length ? '\nوعنده شيتات تانية مش هتتلمس: ' + others.join(' · ') : '') + '\nمتأكد؟';
+  if (!confirm(msg)) return;
   toast('بمسح من السيرفر...');
   const r = await wipeBookServer_(b);
-  if (r.failed) { toast('مش قادر أمسح من السيرفر — الشيت زي ما هو، جرّب تاني'); return; }
+  if (r.failed) { toast(r.err === 'stale' ? 'النسخة على السيرفر أحدث من اللي معاك — اعمل تحديث وجرّب تاني' : 'مش قادر أمسح من السيرفر — الشيت زي ما هو، جرّب تاني'); return; }
   lib.books = lib.books.filter(function (x) { return x.id !== id; });
   idbDel('orig:' + id);
   clearCache_();
@@ -1475,6 +1500,9 @@ function renderSheet(){
     '<div class="mic-hint">Phone Link بيفتح على الويندوز. الاتصال نفسه من الموبايل — المتصفح مبيتصلش لوحده.</div>' +
     '<div class="lbl">نتيجة المكالمة</div>' +
     '<div class="status-grid" id="statusGrid">' + statusBtns + '</div>' +
+    (((c.calls && c.calls.length) || (c.status && c.status !== 'new'))
+      ? '<button class="btn ghost" id="btnUndoCall" style="width:100%;margin:6px 0 10px;color:#b42318;border-color:#f0c8c2">مسح نتيجة المكالمة</button>'
+      : '') +
     '<div class="lbl">ملاحظة المكالمة</div>' +
     '<div class="noterow">' +
       '<textarea id="noteBox" placeholder="اكتب الملاحظة هنا (الكتابة أسرع). المايك اختياري.">' + esc(ui.sheetNote) + '</textarea>' +
@@ -1492,6 +1520,7 @@ function renderSheet(){
 
   el('btnClose').onclick = closeSheet;
   const bc = el('btnCancel'); if (bc) bc.onclick = closeSheet;
+  const bu = el('btnUndoCall'); if (bu) bu.onclick = function () { undoCall(c.id); };
   el('statusGrid').onclick = e => {
     const b = e.target.closest('button[data-s]'); if (!b) return;
     const noteEl = el('noteBox'), comEl = el('commentBox');
@@ -1594,6 +1623,33 @@ function recordCall(id, status, noteText){
   srvCall(c, status, note);
   return c;
 }
+function undoCall(id){
+  if (subExpired()) { toast('الاشتراك انتهى — مش هينفع أمسح نتيجة.'); return; }
+  const c = getCustomer(id); if (!c) return;
+  const n = (c.calls || []).length;
+  if (!n && (!c.status || c.status === 'new')) { toast('مفيش نتيجة متمسحة'); return; }
+  const last = n ? stMeta(c.calls[n - 1].result).label : stMeta(c.status).label;
+  if (!confirm('هتمسح نتيجة «' + last + '» ويرجع العميل «لم يتصل». سجل مكالمات العميل ده هيتمسح (' + n + ' مكالمة). متأكد؟')) return;
+  c.calls = [];
+  c.status = 'new';
+  c.draftNote = '';
+  saveState(); renderAll();
+  if (ui.sheetId === id) renderSheet();
+  toast('اتمسحت النتيجة — العميل رجع «لم يتصل»');
+  srvUncall(c);
+}
+function srvUncall(c){
+  if (subExpired()) return;
+  const s = getSession();
+  if (!s || !s.t || !c || !c.phone) return;
+  api({ action: 'uncall', t: s.t, phone: c.phone, sheet: (c.sheetName || ''), user: (c.owner || (s && s.u) || ''), ts: nowIso() })
+    .then(function (r) {
+      if (r && r.ok) return;
+      if (r && r.err === 'auth') { clearSession(); authScreen('login'); return; }
+      if (r && (r.err === 'ambig' || r.err === 'subexpired' || r.err === 'notfound')) { toast(srvErrAr_(r.err, r)); }
+    })
+    .catch(function () { toast('اتمسحت على الجهاز — مش اتزامنت مع السيرفر'); });
+}
 function saveCall(){
   if (subExpired()) {
     toast('الاشتراك انتهى — مش هينفع أسجّل نتيجة مكالمة. جدّد الاشتراك الأول.');
@@ -1634,7 +1690,7 @@ function showView(v){
 
   window.scrollTo(0, 0);
 }
-function renderAll(){ renderBooks(); renderChips(); renderList(); renderSettings(); if (ui.view === 'stats') renderStats(); if (ui.view === 'team') renderTeam(); }
+function renderAll(){ if (!state) state = emptyBook(); renderBooks(); renderChips(); renderList(); renderSettings(); if (ui.view === 'stats') renderStats(); if (ui.view === 'team') renderTeam(); }
 
 /* ===== قراءة الملفات ===== */
 function decodeEntities(s){
@@ -3181,6 +3237,7 @@ async function syncPull(){
 
 function fixPhone_(p){ var v=String(p==null?'':p).trim().replace(/[^0-9]/g,''); if(/^1[0125][0-9]{8}$/.test(v)) v='0'+v; return v; }
 function hydrate(r){
+  if (!state) state = emptyBook();
   window.SRV_USERS = r.users || [];
   USERS.users = {};
   window.SRV_USERS.forEach(function (u) { USERS.users[uKey(u.u)] = { u: u.u, role: u.role }; });
@@ -3237,7 +3294,12 @@ function hydrate(r){
       const pb = prevBooks.find(function (b) { return b && String(b.name) === String(m.sheet) && (uKey(b.owner || '') === uKey(m.user) || !b.owner); });
       const isActive = (m === am);
       return { v: 1, id: (pb && pb.id) || uid(), name: String(m.sheet || 'الشيت'), owner: uKey(m.user), ownerName: m.user || '',
-        at: nowIso(), customers: isActive ? buildCust(rowsAll.filter(function (r) { return uKey(r.user) === uKey(m.user) && String(r.sheet || '') === String(m.sheet || ''); })) : ((pb && pb.customers) || []), count: Number(m.count || 0), upd: String(m.upd || ''),
+        at: nowIso(), customers: (function () {
+          const rs = rowsAll.filter(function (r) { return uKey(r.user) === uKey(m.user) && String(r.sheet || '') === String(m.sheet || ''); });
+          /* كل كتاب بيتبني من صفوف السيرفر بتاعته — مش المفتوح بس. قبل كده الكتب التانية كانت بتفضل
+             على نسخة الجهاز، فلما الصفوف تتكتب من جديد كانت بتظهر فاضية عند التبديل. */
+          return rs.length ? buildCust(rs) : ((pb && pb.customers) || []);
+        })(), count: Number(m.count || 0), upd: String(m.upd || ''),
         sheet: (pb && pb.sheet) || null, createdAt: (pb && pb.createdAt) || nowIso() };
     });
     const ab = lib.books[srvMeta.indexOf(am)] || lib.books[0] || emptyBook();
