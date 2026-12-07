@@ -1501,12 +1501,13 @@ function showView(v){
   if (!isAdminRole() && (v === 'team' || v === 'settings')) v = 'list';
   if (v === 'companies' && !isSuperRole()) v = 'list';
   ui.view = v;
-  ['list','import','stats','settings','team','companies'].forEach(k => { const n = el('view-' + k); if (n) n.hidden = (k !== v); });
+  ['list','import','stats','settings','team','companies','sub'].forEach(k => { const n = el('view-' + k); if (n) n.hidden = (k !== v); });
   Array.from(el('tabs').children).forEach(b => b.classList.toggle('on', b.dataset.view === v));
   if (v === 'stats') { renderStats(); if (isAdminRole() && !isSuperRole()) { (async function () { try { if (!window.SRV_USERS.length) await syncPull(); } catch (e) {} refreshRsUsers(); if (!window.POOL) loadPool(); })(); } }
   if (v === 'settings') renderSettings();
   if (v === 'team') renderTeam();
   if (v === 'companies') loadTenants();
+  if (v === 'sub') { try { loadSub(); } catch (e) {} }
 
   window.scrollTo(0, 0);
 }
