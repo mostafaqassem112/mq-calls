@@ -3280,7 +3280,7 @@ function srvCall(c, status, note){
   if (subExpired()) return;
   const s = getSession();
   if (!s || !s.t || !c || !c.phone) return;
-  api({ action: 'call', t: s.t, phone: c.phone, sheet: (c.sheetName || ''), result: status || '', note: note || '', ts: nowIso(), comment: (c.comment || '') })
+  api({ action: 'call', t: s.t, phone: c.phone, sheet: (c.sheetName || ''), user: (c.owner || (s && s.u) || ''), result: status || '', note: note || '', ts: nowIso(), comment: (c.comment || '') })
     .then(function (r) {
       if (r && r.ok) { c._srvComment = c.comment || ''; return; }
       if (r && r.err === 'auth') { clearSession(); authScreen('login'); return; }
