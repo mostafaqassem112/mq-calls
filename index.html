@@ -2314,9 +2314,11 @@ function renderSettings(){
   const n = visCust().length;
   const calls = visCust().reduce((a, c) => a + c.calls.length, 0);
   const sh = state.sheet;
-  el('dataCount').textContent = n + ' عميل و ' + calls + ' مكالمة متسجلة'
-    + (sh && sh.rows ? ' — الشيت المرفوع: ' + sh.rows.length + ' صف و ' + (sh.headers ? sh.headers.length : sh.width) + ' عمود.' : '')
-    + (state.demo ? ' فيهم بيانات تجريبية.' : '');
+  const cols = (sh && sh.headers && sh.headers.length) ? sh.headers.length : 0;
+  const hasOrig = !!(sh && sh.rows && sh.rows.length);
+  let l1 = n + ' عميل و ' + calls + ' مكالمة متسجلة — الشيت الحالي: ' + n + ' صف' + (cols ? ' و ' + cols + ' عمود' : '');
+  if (state.demo) l1 += ' فيهم بيانات تجريبية.';
+  el('dataCount').innerHTML = esc(l1) + (hasOrig ? '' : '<br>الملف الأصلي مش محفوظ.');
 }
 function backup(){
   download('نسخة-مكالمات-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(state, null, 1), 'application/json');
