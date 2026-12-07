@@ -593,9 +593,11 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
     </div>
     <div class="card" style="margin-top:12px">
       <h2>ضيف يوزر</h2>
-      <p class="hint">اسم اليوزر (اللي بيدخل بيه) + اسم الشخص (اللي هيظهر في «أهلاً …»). مفيش باسورد هنا — اليوزر بيكتب الباسورد بتاعه بنفسه أول مرة يدخل.</p>
-      <input id="newUserName" placeholder="اسم اليوزر" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px 12px;font-size:16px">
-      <input id="newPersonName" placeholder="اسم الشخص (إجباري)" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px 12px;font-size:16px;margin-top:8px">
+      <p class="hint">فيه خانتين: «اسم اليوزر (اسم الدخول)» اللي بيدخل بيه، و«اسم الشخص» اللي هيظهر في «أهلاً …». مفيش باسورد هنا — اليوزر بيكتب الباسورد بتاعه بنفسه أول مرة يدخل.</p>
+      <div class="lbl">اسم اليوزر (اسم الدخول)</div>
+      <input id="newUserName" placeholder="مثال: ahmed" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px 12px;font-size:16px">
+      <div class="lbl">اسم الشخص (إجباري)</div>
+      <input id="newPersonName" placeholder="مثال: أحمد محمد" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px 12px;font-size:16px;margin-top:0">
       <div class="hint" id="addUserErr" hidden style="color:#b3261e;font-weight:600;margin-top:8px"></div>
       <div class="sheet-actions"><button class="btn" id="btnAddUser">ضيف يوزر</button></div>
     </div>
@@ -809,13 +811,30 @@ function askChoice(title, text, aLabel, bLabel){
     document.body.appendChild(m);
   });
 }
-async function chooseTarget(name){
+async function chooseTarget(name, skipAsk){
   const ex = lib.books.find(function (b) { return b.name === name; });
-  if (!ex) return { mode: 'new', name: name };
-  const c = await askChoice('الشيت ده موجود', '«' + name + '» متحمّل قبل كده. تحدّث بياناته (النتايج القديمة بتفضل) ولا تفتحه كشيت جديد؟', 'حدّث بيانات الشيت ده', 'شيت جديد');
-  if (c === 1) return { mode: 'update', book: ex };
-  if (c === 2) return { mode: 'new', name: uniqueName(name) };
-  return null;
+  if (skipAsk) return { mode: 'new', name: ex ? uniqueName(name) : name };
+  if (ex) {
+    const c = await askChoice('الشيت ده موجود', '«' + name + '» متحمّل قبل كده. تحدّث بياناته (النتايج القديمة بتفضل) ولا تفتحه كشيت جديد؟', 'حدّث بيانات الشيت ده', 'شيت جديد');
+    if (c === 1) return { mode: 'update', book: ex };
+    if (c === 2) return { mode: 'new', name: uniqueName(name) };
+    return null;
+  }
+  if (lib.books.length === 1) {
+    const only = lib.books[0];
+    const n = (only.customers || []).length;
+    const c = await askChoice('عندك شيت بالفعل', 'عندك شيت «' + only.name + '» فيه ' + n + ' عميل. تحب تحدّث بياناته بالملف الجديد (النتايج القديمة بتفضل)، ولا تفتح الملف ده كشيت جديد لوحده؟', 'حدّث الشيت الموجود', 'شيت جديد');
+    if (c === 1) return { mode: 'update', book: only };
+    if (c === 2) return { mode: 'new', name: uniqueName(name) };
+    return null;
+  }
+  if (lib.books.length > 1) {
+    const names = lib.books.slice(0, 4).map(function (b) { return '«' + b.name + '»'; }).join('، ');
+    const c = await askChoice('عندك شيتات متحمّلة', 'عندك ' + lib.books.length + ' شيتات (' + names + '). الملف ده هيتفتح كشيت جديد لوحده، ولا تلغي؟', 'شيت جديد', 'إلغاء');
+    if (c === 1) return { mode: 'new', name: uniqueName(name) };
+    return null;
+  }
+  return { mode: 'new', name: name };
 }
 function switchBook(id){
   const b = lib.books.find(function (x) { return x.id === id; });
@@ -2391,7 +2410,8 @@ function bind(){
       const buf = await f.arrayBuffer();
       const isXlsx = /\.xlsx$/i.test(f.name);
       if (/\.xls$/i.test(f.name)) throw new Error('xls');
-      const target = await chooseTarget(f.name.replace(/\.(xlsx|csv|txt|tsv)$/i, ''));
+      const _repSkip = !!(el('repOn') && el('repOn').checked && isAdminRole());
+      const target = await chooseTarget(f.name.replace(/\.(xlsx|csv|txt|tsv)$/i, ''), _repSkip);
       if (!target) { el('importReport').innerHTML = ''; e.target.value = ''; return; }
       if (!isXlsx) {
         const res = extractCustomers(parseDelimited(decodeText(buf)));
@@ -3322,20 +3342,21 @@ async function addUserClick(){
   const name = inp.value.trim();
   const person = (pn ? pn.value : '').trim();
   const errBox = el('addUserErr');
-  const showErr = function (m) { if (errBox) { errBox.textContent = m; errBox.hidden = false; } toast(m); };
+  const showErr = function (m) { if (errBox) { errBox.textContent = m; errBox.hidden = false; } };
   if (errBox) { errBox.hidden = true; errBox.textContent = ''; }
-  if (!name) { if (inp) inp.focus(); return showErr('اكتب اسم اليوزر الأول'); }
-  if (!person) { if (pn) pn.focus(); return showErr('اكتب اسم الشخص — ده اللي هيظهر في «أهلاً …»'); }
+  if (!name && !person) { if (inp) inp.focus(); return showErr('ناقص خانتين: «اسم اليوزر (اسم الدخول)» اللي فوق، و«اسم الشخص (إجباري)» اللي تحته.'); }
+  if (!name) { if (inp) inp.focus(); return showErr('ناقص خانة «اسم اليوزر (اسم الدخول)» — الخانة اللي فوق. اليوزر بيدخل بيها.'); }
+  if (!person) { if (pn) pn.focus(); return showErr('ناقص خانة «اسم الشخص (إجباري)» — الخانة اللي تحت. ده اللي هيظهر في «أهلاً …».'); }
   const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
   try {
     const r = await api({ action: 'adduser', t: s.t, target: name, name: person });
-    if (!r.ok) return toast(r.err === 'exists' ? 'اليوزر ده موجود بالفعل' : (r.err === 'needname' ? 'اكتب اسم الشخص' : errText(r)));
+    if (!r.ok) return showErr(r.err === 'exists' ? ('اليوزر «' + name + '» موجود بالفعل — غيّر اسم الدخول.') : (r.err === 'needname' ? 'ناقص خانة «اسم الشخص (إجباري)» — الخانة اللي تحت.' : errText(r)));
     inp.value = '';
     if (pn) pn.value = '';
     if (errBox) { errBox.hidden = true; errBox.textContent = ''; }
     toast('اتضاف ' + person + ' (' + name + ') — هو اللي هيكتب الباسورد بتاعه أول مرة');
     await syncPull();
-  } catch (e) { toast('مفيش نت'); }
+  } catch (e) { showErr('مفيش نت — جرّب تاني.'); }
 }
 async function renameUser(name){
   const u = (window.SRV_USERS || []).filter(function (x) { return uKey(x.u) === uKey(name); })[0];
@@ -3395,6 +3416,10 @@ async function delUserClick(name){
   } catch (e) { toast('مفيش نت'); }
 }
 function bindAdminExtras(){
+  ['newUserName','newPersonName'].forEach(function (id) {
+    const f = el(id); if (!f) return;
+    f.addEventListener('input', function () { const b = el('addUserErr'); if (b) { b.hidden = true; b.textContent = ''; } });
+  });
   const sel = el('userColSel');
   const ap = el('btnApplyUserCol');
   if (ap && sel) ap.addEventListener('click', function () {
