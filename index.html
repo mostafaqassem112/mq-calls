@@ -849,6 +849,7 @@ async function deleteBook(id){
   if (r.failed) { toast('مش قادر أمسح من السيرفر — الشيت زي ما هو، جرّب تاني'); return; }
   lib.books = lib.books.filter(function (x) { return x.id !== id; });
   idbDel('orig:' + id);
+  clearCache_();
   if (lib.active === id) { const nb = lib.books[0]; lib.active = nb ? nb.id : null; state = nb || emptyBook(); origBuf = null; }
   saveState(); renderAll(); renderSettings();
   toast('اتمسح الشيت — ' + toAr(r.rows) + ' صف اتشال من السيرفر');
@@ -867,6 +868,7 @@ async function wipeAll(){
   books.forEach(function (b) { idbDel('orig:' + b.id); });
   idbDel('orig');
   lib = { v: 4, active: null, books: [] }; state = emptyBook(); origBuf = null;
+  clearCache_();
   saveState(); renderAll(); renderSettings(); showView('list');
   toast('اتمسحت كل الشيتات — ' + toAr(rows) + ' صف اتشال من السيرفر');
 }
@@ -881,6 +883,10 @@ function renderBooks(){
       const nm = (state && state.sheet && state.sheet.name) || (isAdminRole() ? 'شيت الفريق' : 'شيتك');
       const at = (state && state.at) ? (' · اتحمّل ' + esc(toAr(fmtDate(state.at)))) : '';
       bar.innerHTML = '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(nm) + '</bdi> · ' + toAr(n0) + ' عميل' + at + '</div></div>';
+    } else if (window.SRV_LOADING) {
+      bar.innerHTML = '<div class="binfo"><span>بجيب بياناتك من السيرفر…</span></div>';
+    } else if (window.SRV_FAIL) {
+      bar.innerHTML = '<div class="binfo"><span>مش قادر أجيب البيانات دلوقتي — <b data-retry="1" style="cursor:pointer;text-decoration:underline">جرّب تاني</b></span></div>';
     } else if (!isAdminRole()) {
       bar.innerHTML = '<div class="binfo"><span>مفيش شيت متخصص ليك — كلم الأدمن.</span></div>';
     } else {
@@ -1227,6 +1233,8 @@ function renderList(){
   el('listCount').textContent = ui.filter === 'new' ? ('فاضل ' + rows.length + ' رقم') : ('بتعرض ' + rows.length + ' من ' + total);
   el('listProgress').textContent = done + ' اتصلت بيهم';
   if (!total) {
+    if (window.SRV_LOADING) { el('list').innerHTML = '<div class="empty"><b>بجيب بياناتك…</b>استنى ثانية واحدة، بجيب عملاءك من السيرفر.</div>'; return; }
+    if (window.SRV_FAIL) { el('list').innerHTML = '<div class="empty"><b>مش قادر أجيب البيانات دلوقتي</b>النت واقع أو السيرفر مش رادّ.<br><button data-retry="1" class="qcopy" style="margin-top:10px">جرّب تاني</button></div>'; return; }
     el('list').innerHTML = isAdminRole()
       ? '<div class="empty"><b>مفيش عملاء لسه</b>ارفع شيت من تبويب «رفع شيت» وهتلاقي القايمة هنا.</div>'
       : '<div class="empty"><b>مفيش شيت متخصص ليك</b>كلم الأدمن عشان يخصصلك شيت بأرقامك، وبعدها هتلاقي القايمة هنا.</div>';
@@ -2826,7 +2834,9 @@ async function enterApp(sess){
   if (sess.role !== 'admin') ui.filter = 'all';
   applyRole();
   if (JUST_LOGGED) { JUST_LOGGED = false; setTimeout(function(){ welcome(AUTH.name); }, 260); }
+  window.SRV_LOADING = true; window.SRV_FAIL = false;
   window.mqBoot();
+  if (loadCache_()) { window.SRV_LOADING = false; renderAll(); }
   if (isAdminRole()) bindAdminExtras();
   if (isSuperRole()) { showView('companies'); await loadTenants(); return; }
   await syncPull();
@@ -2842,16 +2852,59 @@ function logout(silent){
   location.reload();
 }
 
+/* ===== كاش محلي: الشاشة ما تفضلش فاضية والسيرفر لسه بيرد ===== */
+function cacheKey_(){ return 'mq_cache_' + String((window.AUTH && AUTH.u) || 'anon'); }
+function clearCache_(){ try { localStorage.removeItem(cacheKey_()); } catch (e) {} }
+function saveCache_(){
+  try {
+    const rows = (state && state.customers) || [];
+    if (!rows.length || rows.length > 5000) return;
+    const payload = { at: nowIso(), sheet: String((state.sheet && state.sheet.name) || state.name || ''), rows: rows.map(function (c) {
+      return { n: c.name || '', p: c.phone || '', s: c.status || 'new', c: c.comment || '', u: c.ownerName || '', k: c.calls || [] };
+    }) };
+    const js = JSON.stringify(payload);
+    if (js.length > 1500000) return;
+    localStorage.setItem(cacheKey_(), js);
+  } catch (e) {}
+}
+function loadCache_(){
+  try {
+    const d = JSON.parse(localStorage.getItem(cacheKey_()) || 'null');
+    if (!d || !Array.isArray(d.rows) || !d.rows.length) return 0;
+    state.customers = d.rows.map(function (r) {
+      return { id: uid(), name: r.n || '', raw: '', phone: r.p || '', valid: true, reason: '', status: r.s || 'new',
+        calls: r.k || [], comment: r.c || '', _srvComment: r.c || '', owner: uKey(r.u || ''), ownerName: r.u || '', sheetName: d.sheet || '' };
+    });
+    if (!state.sheet) state.sheet = { name: d.sheet || 'الشيت', headers: ['الاسم', 'الرقم', 'الحالة', 'الملاحظات'], rows: [] };
+    else if (!state.sheet.name) state.sheet.name = d.sheet || 'الشيت';
+    state.at = d.at || nowIso();
+    return state.customers.length;
+  } catch (e) { return 0; }
+}
+async function retryPull(){
+  window.SRV_FAIL = false; window.SRV_LOADING = true; renderAll();
+  await syncPull();
+}
+document.addEventListener('click', function (e) {
+  const t = e.target && e.target.closest ? e.target.closest('[data-retry]') : null;
+  if (t) { retryPull(); }
+});
+
 /* ===== المزامنة ===== */
 async function syncPull(){
   const s = getSession();
   if (!s || !s.t) return;
+  window.SRV_LOADING = true; window.SRV_FAIL = false;
   try {
     const r = await api({ action: 'pull', t: s.t });
-    if (!r.ok) { if (r.err === 'auth') { clearSession(); authScreen('login'); } return; }
+    if (!r.ok) { if (r.err === 'auth') { clearSession(); authScreen('login'); return; } window.SRV_FAIL = true; return; }
     hydrate(r);
   } catch (e) {
+    window.SRV_FAIL = true;
     toast('مش قادر أجيب البيانات دلوقتي — شغال على اللي محفوظ على الجهاز');
+  } finally {
+    window.SRV_LOADING = false;
+    renderAll();
   }
 }
 
@@ -2905,6 +2958,7 @@ function hydrate(r){
   if (state && !state.name && srvName) state.name = srvName;
   if (state) state.at = nowIso();
   saveState();
+  saveCache_();
   renderAll();
   if (ui.view === 'team') renderTeam();
   refreshUploadUsers();
