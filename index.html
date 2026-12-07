@@ -404,6 +404,9 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
   .tabs>button{flex:0 0 auto;min-width:96px}
   #appWrap{padding-bottom:104px}
 }
+.bookpick{display:flex;gap:8px;align-items:center;margin:0 0 8px}
+.bookpick label{font-size:13px;color:#6b6b6b;white-space:nowrap}
+#bookSel{flex:1;min-height:44px;border:1px solid #ddd9d6;border-radius:12px;padding:10px;background:#fff;font-size:15px}
 </style>
 </head>
 <body>
@@ -868,7 +871,7 @@ async function wipeBookServer_(book){
   const keys = Object.keys(owners);
   for (let i = 0; i < keys.length; i++) {
     try {
-      const r = await api({ action: 'replace', t: s.t, user: owners[keys[i]], name: shName, sheet: shName, rows: [] });
+      const r = await api({ action: 'replace', t: s.t, user: owners[keys[i]], name: shName, sheet: shName, rows: [], baseUpd: bookUpd_(owners[keys[i]], shName) });
       if (r && r.ok) { rows += (r.removed || 0); users++; } else failed++;
     } catch (e) { failed++; }
   }
@@ -936,10 +939,20 @@ function renderBooks(){
   }).join('');
   const a = state;
   const n = visCust().length;
-  bar.innerHTML = '<div class="btabs">' + tabs + '</div>' +
+  const picker = '<div class="bookpick"><label>الشيت المفتوح</label>' +
+    '<select id="bookSel" data-bookpick="1">' + lib.books.map(function (b) {
+      const own = (b.owner && isAdminRole()) ? (' · ' + String(b.owner)) : '';
+      const c0 = (b.count != null ? b.count : (b.customers || []).length);
+      return '<option value="' + b.id + '"' + (b.id === lib.active ? ' selected' : '') + '>' + esc(b.name) + own + ' (' + toAr(c0) + ')' + (b.upd ? '' : ' · مش على السيرفر') + '</option>';
+    }).join('') + '</select></div>';
+  const othersN = Math.max(0, lib.books.length - 1);
+  const srvLine = a.upd ? ('على السيرفر: ' + toAr(a.count != null ? a.count : n) + ' صف · آخر تعديل ' + esc(toAr(fmtDate(a.upd)))) : 'مش على السيرفر — ارفعه';
+  bar.innerHTML = picker + '<div class="btabs">' + tabs + '</div>' +
+    '<div class="bline2">بتشوف شيت «' + esc(a.name) + '»' + (othersN ? ' — عندك ' + toAr(othersN) + ' شيت تاني فوق' : '') + ' · ' + srvLine + '</div>' +
     '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(a.name) + '</bdi> · ' + toAr(n) + (n === 1 ? ' عميل' : (n >= 3 && n <= 10 ? ' عملاء' : ' عميل')) + ' · اتحمّل ' + esc(toAr(fmtDate(a.at))) + '</div>' +
     (isAdminRole() ? '<button class="bdel" data-delbook="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg> امسح الشيت ده</button>' : '') + '</div>';
 }
+function bookSelCss_(){}
 function setBusy(msg, pct){
   const has = (pct != null && !isNaN(pct));
   const p = has ? Math.max(0, Math.min(100, Math.round(pct))) : 0;
@@ -970,6 +983,7 @@ function srvErrAr_(e, r){
     const sh = (r && r.sheets) || [];
     return 'الرقم موجود في أكتر من شيت' + (sh.length ? ' (' + sh.join(' · ') + ')' : '') + ' — مش هكتب على صف تاني. افتح الشيت الصح وجرّب';
   }
+  if (m === 'stale') return 'النسخة على السيرفر أحدث من اللي معاك — بجيب آخر نسخة، جرّب تاني بعد ما تخلص';
   if (m === 'subexpired') return 'الاشتراك انتهى — تقدر تشوف بس، مفيش تعديل';
   if (m === 'nophone') return 'الرقم مش صالح';
   if (m === 'notfound') return 'الرقم مش موجود في الشيت';
@@ -981,12 +995,18 @@ function srvErrAr_(e, r){
 async function capInfo_(s){
   try { const c = await api({ action: 'cap', t: s.t }); return (c && c.ok) ? c : null; } catch (e) { return null; }
 }
+function bookUpd_(user, name){
+  const nm = String(name || '').trim();
+  const b = (lib.books || []).find(function (x) { return String(x.name || '').trim() === nm && (!x.owner || uKey(x.owner) === uKey(user)); });
+  return b ? String(b.upd || '') : '';
+}
 async function pushChunks_(s, user, name, rows, onPct){
   const CH = Math.max(2000, Math.min(20000, Math.ceil(rows.length / 8)));
   let added = 0, dups = 0;
+  const baseUpd = bookUpd_(user, name);
   for (let i = 0; i < rows.length; i += CH) {
     const part = rows.slice(i, i + CH);
-    const r = await api({ action: 'push', t: s.t, user: user, name: name, rows: part });
+    const r = await api({ action: 'push', t: s.t, user: user, name: name, rows: part, baseUpd: baseUpd });
     if (!r || !r.ok) return { ok: false, err: (r && r.err) || '?', rows: added, dups: dups };
     added += (r.rows || 0); dups += (r.dups || 0);
     if (onPct) onPct(Math.round((i + part.length) / rows.length * 100));
@@ -2584,6 +2604,7 @@ function bind(){
     }
     const bk = e.target.closest('[data-book]');
     if (bk) { switchBook(bk.dataset.book); return; }
+    if (e.target.closest('[data-bookpick]')) { switchBook(e.target.value); return; }
     if (e.target.closest('[data-delbook]')) { if (lib.active) deleteBook(lib.active); return; }
     const qr = e.target.closest('[data-qrec]');
     if (qr) { recordCall(qr.dataset.id, qr.dataset.qrec); return; }
@@ -3203,7 +3224,7 @@ function hydrate(r){
       const pb = prevBooks.find(function (b) { return b && String(b.name) === String(m.sheet) && (uKey(b.owner || '') === uKey(m.user) || !b.owner); });
       const isActive = (m === am);
       return { v: 1, id: (pb && pb.id) || uid(), name: String(m.sheet || 'الشيت'), owner: uKey(m.user), ownerName: m.user || '',
-        at: nowIso(), customers: isActive ? buildCust(rowsAll.filter(function (r) { return uKey(r.user) === uKey(m.user) && String(r.sheet || '') === String(m.sheet || ''); })) : ((pb && pb.customers) || []), count: Number(m.count || 0),
+        at: nowIso(), customers: isActive ? buildCust(rowsAll.filter(function (r) { return uKey(r.user) === uKey(m.user) && String(r.sheet || '') === String(m.sheet || ''); })) : ((pb && pb.customers) || []), count: Number(m.count || 0), upd: String(m.upd || ''),
         sheet: (pb && pb.sheet) || null, createdAt: (pb && pb.createdAt) || nowIso() };
     });
     const ab = lib.books[srvMeta.indexOf(am)] || lib.books[0] || emptyBook();
@@ -3320,8 +3341,13 @@ async function pushUploadRows(items, meta){
         : ('الصفوف اللي ظاهرة دلوقتي على الجهاز: ' + toAr(have));
       const q = 'هيتمسح كل صفوف «' + u + '» — ' + cntTxt + '، وهيرجع يترفع ' + toAr(allRows.length) + ' صف مكانهم.\n\nمفيش رجوع بعد التأكيد. متأكد؟';
       if (!window.confirm(q)) return;
-      const rr = await api({ action: 'replace', t: s.t, user: u, name: nm, sheet: (bookName_(meta) || nm), rows: allRows });
-      if (!rr || !rr.ok) { toast('الاستبدال فشل (' + ((rr && rr.err) || '?') + ')'); return; }
+      const rr = await api({ action: 'replace', t: s.t, user: u, name: nm, sheet: (bookName_(meta) || nm), rows: allRows, baseUpd: bookUpd_(u, bookName_(meta) || nm) });
+      if (!rr || !rr.ok) {
+        const msg = srvErrAr_((rr && rr.err) || '?', rr);
+        toast('الاستبدال فشل — ' + msg);
+        if (rr && rr.err === 'stale') await syncPull();
+        return;
+      }
       toast('اتمسح ' + toAr(rr.removed) + ' صف واترفع ' + toAr(rr.added) + ' على ' + u);
       await syncPull();
       return;
@@ -3329,7 +3355,11 @@ async function pushUploadRows(items, meta){
     if (targets.length === 1) {
       setBusy('برفع للسيرفر... ' + toAr(allRows.length) + ' صف', 0);
       const r = await pushChunks_(s, targets[0], bookName_(meta) || targets[0], allRows, function (p) { setBusy('برفع للسيرفر... ' + toAr(allRows.length) + ' صف', p); });
-      if (!r.ok) { toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل: ' + srvErrAr_(r.err)); return; }
+      if (!r.ok) {
+        toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل: ' + srvErrAr_(r.err));
+        if (r.err === 'stale') await syncPull();
+        return;
+      }
       toast('اترفع ' + toAr(r.rows) + ' صف على حساب ' + targets[0] + (r.dups ? ' — و' + toAr(r.dups) + ' رقم مكرر اتشال (كان موجود قبل كده)' : ''));
       await syncPull();
       return;
@@ -3771,6 +3801,9 @@ function bindAdminExtras(){
   });
   refreshUploadUsers();
 }
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.id === 'bookSel') { switchBook(e.target.value); }
+});
 
 async function setRegionFor(u){
   const cur = userRegion_(u);
