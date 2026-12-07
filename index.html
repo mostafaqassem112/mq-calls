@@ -968,7 +968,7 @@ async function capInfo_(s){
   try { const c = await api({ action: 'cap', t: s.t }); return (c && c.ok) ? c : null; } catch (e) { return null; }
 }
 async function pushChunks_(s, user, name, rows, onPct){
-  const CH = 2000;
+  const CH = Math.max(2000, Math.min(20000, Math.ceil(rows.length / 8)));
   let added = 0, dups = 0;
   for (let i = 0; i < rows.length; i += CH) {
     const part = rows.slice(i, i + CH);
@@ -1144,7 +1144,10 @@ function uid(){ return 'c' + Math.random().toString(36).slice(2, 9); }
 
 /* ===== تنضيف الأرقام المصرية ===== */
 function normalizePhone(raw){
-  let s = String(raw == null ? '' : raw).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  let _raw = String(raw == null ? '' : raw);
+  if (/e\+/i.test(_raw)) { const _n = Number(_raw); if (isFinite(_n)) _raw = _n.toFixed(0); }
+  const _intl = /^\s*(\+|00)?\s*20/.test(_raw);
+  let s = _raw.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
                                           .replace(/[^\d+]/g, '');
   if (s.startsWith('+')) s = s.slice(1);
   s = s.replace(/\D/g, '');
@@ -1157,6 +1160,7 @@ function normalizePhone(raw){
   else if (!s) reason = 'فاضي';
   else if (/^(\d)\1{6,}$/.test(s)) reason = 'أرقام مكررة';
   else if (/^0(1[0125])/.test(s)) reason = 'ناقص أو زيادة رقم';
+  else if (_intl && /^1[0125]\d{7}$/.test(s)) reason = 'رقم دولي ناقص رقم';
   else if (s.length < 8) reason = 'أقصر من رقم';
   else if (s.length > 12) reason = 'أطول من رقم';
   else reason = 'مش رقم مصري';
@@ -1294,7 +1298,7 @@ function counts(){
 function renderChips(){
   const c = counts();
   const items = [['all', 'الكل', c.all]].concat(STATUS_ORDER.filter(s => s !== 'answered' || c.answered > 0 || ui.filter === 'answered').map(s => [s, STATUS[s].label, c[s] || 0]));
-  items.push(['bad', 'أرقام غلط', c.bad]);
+  items.push(['bad', 'أرقام مرفوضة', c.bad]);
   el('chips').innerHTML = items.map(([k, label, n]) =>
     '<button class="chip' + (ui.filter === k ? ' on' : '') + '" data-f="' + k + '">' + label +
     '<span class="n">' + n + '</span></button>'
@@ -1594,6 +1598,17 @@ function decodeEntities(s){
                   .replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, d) => String.fromCharCode(+d))
                   .replace(/&amp;/g, '&');
 }
+function looksGarbage_(text){
+  const s = String(text || '');
+  if (!s.trim()) return true;
+  let bad = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 9 || c === 10 || c === 13) continue;
+    if (c < 32 || (c >= 0x7f && c <= 0x9f) || c === 0xFFFD) bad++;
+  }
+  return bad >= 4 && bad > s.length * 0.05;
+}
 function decodeText(buf){
   let t = new TextDecoder('utf-8').decode(buf);
   if (t.indexOf('\uFFFD') >= 0) {
@@ -1815,6 +1830,7 @@ function extractCustomers(rows){
       body.forEach(r => { const n = normalizePhone(r[c]); if (n.valid) s += 2; else if ((r[c] || '').replace(/\D/g, '').length >= 7) s += 1; });
       if (s > bestScore) { bestScore = s; best = c; }
     }
+    if (bestScore <= 0) return { items: [], meta: null, noPhone: true };
     phoneCol = best;
   }
   if (nameCol < 0) {
@@ -1913,7 +1929,7 @@ function renderReport(rep){
     '<div class="report">' +
       '<div><b>' + rep.added + '</b><span>أرقام صح اتضافت</span></div>' +
       '<div><b>' + rep.dup + '</b><span>مكرر</span></div>' +
-      '<div><b>' + rep.bad + '</b><span>رقم غلط</span></div>' +
+      '<div><b>' + rep.bad + '</b><span>أرقام مرفوضة</span></div>' +
     '</div>' +
     (rep.bad ? '<div class="about" style="margin-top:10px">الأرقام الغلط مش هتتشال — بتظهر في القايمة بعلامة حمرا عشان تعرفها.</div>' : '') +
     badHtml;
@@ -1945,7 +1961,7 @@ function renderStats(){
     ['', alreadysub, 'مشترك بالفعل'],
     ['teal', subscribed, 'تم الاشتراك'],
     ['', oldAns, 'رد (قديم)'],
-    ['red', bad, 'أرقام غلط']
+    ['red', bad, 'أرقام مرفوضة']
   ];
   el('statCards').innerHTML = cards.map(([cls, v, l]) =>
     '<div class="stat ' + cls + '"><b>' + v + '</b><span>' + l + '</span></div>'
@@ -2498,8 +2514,11 @@ function bind(){
       const target = await chooseTarget(f.name.replace(/\.(xlsx|csv|txt|tsv)$/i, ''), _repSkip);
       if (!target) { el('importReport').innerHTML = ''; e.target.value = ''; return; }
       if (!isXlsx) {
-        const res = extractCustomers(parseDelimited(decodeText(buf)));
-        if (!res.items.length) { toast('مفيش أرقام في الملف'); return; }
+        const _txt = decodeText(buf);
+        if (looksGarbage_(_txt)) { importWarn('الملف مش مفهوم — ده مش ملف أرقام. ارفع ملف Excel أو CSV فيه عمود أرقام موبايل.'); e.target.value = ''; return; }
+        const res = extractCustomers(parseDelimited(_txt));
+        if (res.noPhone) { importWarn('مفيش عمود أرقام في الملف — لازم يكون فيه عمود فيه أرقام الموبايل (زي 01012345678).'); e.target.value = ''; return; }
+        if (!res.items.length) { importWarn('مفيش أرقام في الملف'); e.target.value = ''; return; }
         rb = applyTarget(target);
         renderReport(importItems(res.items, res.meta));
         ui.filter = 'new'; renderChips(); showView('list'); done = true;
@@ -2511,6 +2530,7 @@ function bind(){
       let bestMeta = null, bestRows = -1, first = true, usedSheets = 0;
       for (const sh of sheets) {
         const res = extractCustomers(sh.rows);
+        if (res.noPhone) continue;
         if (!res.items.length) continue;
         const validCount = res.items.filter(function (it) { return normalizePhone(it.raw).valid; }).length;
         const isFirst = first;
@@ -2522,7 +2542,7 @@ function bind(){
         rep.badList.forEach(function (b) { if (total.badList.length < 40) total.badList.push(b); });
         if (res.meta.rows.length > bestRows) { bestRows = res.meta.rows.length; bestMeta = res.meta; }
       }
-      if (!usedSheets) { if (rb) rb(); el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">مفيش أرقام تليفونات في الملف. اتأكد إن فيه عمود أرقام (موبايل / تليفون) وفيه صفوف بيانات.</div>'; e.target.value = ''; return; }
+      if (!usedSheets) { if (rb) rb(); el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">مفيش عمود أرقام في الملف — لازم يكون فيه عمود فيه أرقام الموبايل (زي 01012345678) وفيه صفوف بيانات.</div>'; e.target.value = ''; return; }
       if (bestMeta) {
         origBuf = new Uint8Array(buf);
         bestMeta.hasOrig = await idbPut('orig:' + state.id, origBuf);
@@ -2548,6 +2568,7 @@ function bind(){
     if (!text) { toast('الصق أرقام الأول'); return; }
     const rows = parseDelimited(text);
     const res = extractCustomers(rows);
+    if (res.noPhone) { importWarn('مفيش أرقام في النص — لازم يكون فيه أرقام موبايل زي 01012345678.'); return; }
     if (!res.items.length) { toast('مفيش أرقام في النص'); return; }
     if (!distTargets_().length) { toast(isAdminRole() ? 'اختار اليوزر الأول عشان الشيت يوصل له' : 'مش عارف أرفع الشيت — اقفل وافتح تاني'); return; }
     applyTarget({ mode: 'new', name: uniqueName('أرقام ملصوقة ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })) });
@@ -3206,7 +3227,7 @@ async function pushUploadRows(items, meta){
       setBusy('برفع للسيرفر... ' + toAr(allRows.length) + ' صف', 0);
       const r = await pushChunks_(s, targets[0], bookName_(meta) || targets[0], allRows, function (p) { setBusy('برفع للسيرفر... ' + toAr(allRows.length) + ' صف', p); });
       if (!r.ok) { toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل: ' + srvErrAr_(r.err)); return; }
-      toast('اترفع ' + toAr(r.rows) + ' صف على حساب ' + targets[0] + (r.dups ? ' — مكرر ' + toAr(r.dups) : ''));
+      toast('اترفع ' + toAr(r.rows) + ' صف على حساب ' + targets[0] + (r.dups ? ' — و' + toAr(r.dups) + ' رقم مكرر اتشال (كان موجود قبل كده)' : ''));
       await syncPull();
       return;
     }
