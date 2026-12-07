@@ -1,5 +1,5 @@
 /* كاش نسخة جديدة مع كل نشر — التحديث بيوصل من غير hard refresh */
-const C = 'mq-calls-v6';
+const C = 'mq-calls-v7';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
