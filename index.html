@@ -2986,29 +2986,54 @@ function hydrate(r){
   }
   const old = {};
   state.customers.forEach(function (c) { if (c.phone) old[c.phone] = c; });
-  const bookSheet = String(state.name || (state.sheet && state.sheet.name) || '').trim();
-  let srcRows = r.rows || [];
-  if (isAdminRole() && bookSheet) {
-    const same = srcRows.filter(function (x) { return String(x.sheet || '').trim() === bookSheet; });
-    if (same.length) srcRows = same;
-  }
-  const out = [];
-  srcRows.forEach(function (row) {
-    const prev = old[row.phone];
-    const ph = normalizePhone(row.raw || row.phone);
-    out.push({
-      id: prev ? prev.id : uid(), name: row.name || '', raw: row.raw || row.phone, phone: ph.phone || fixPhone_(row.phone),
-      valid: ph.valid, reason: ph.reason, status: normStatus_(row.status) || 'new',
-      calls: (row.calls || []).map(function (x) { return (x && x.result) ? Object.assign({}, x, { result: normStatus_(x.result) }) : x; }),
-      comment: row.comment || '',
-      _srvComment: row.comment || '',
-      owner: uKey(row.user), ownerName: row.user || '', sheetName: row.sheet || ''
-    });
+  const rowsAll = r.rows || [];
+  /* كل صف لازم يفضل معروف شيتُه ويوزره — بنجمّعهم في مجموعات (يوزر + شيت) بدل ما نلزق الشركة كلها في قايمة واحدة */
+  const groups = {}, order = [];
+  rowsAll.forEach(function (row) {
+    const un = uKey(row.user) || '';
+    const sn = String(row.sheet || '').trim();
+    const gk = un + '|' + sn;
+    if (!groups[gk]) { groups[gk] = { user: un, userLabel: row.user || '', sheet: sn, rows: [] }; order.push(gk); }
+    groups[gk].rows.push(row);
   });
-  state.customers = out;
+  const buildCust = function (rows) {
+    return rows.map(function (row) {
+      const prev = old[row.phone];
+      const ph = normalizePhone(row.raw || row.phone);
+      return {
+        id: prev ? prev.id : uid(), name: row.name || '', raw: row.raw || row.phone, phone: ph.phone || fixPhone_(row.phone),
+        valid: ph.valid, reason: ph.reason, status: normStatus_(row.status) || 'new',
+        calls: (row.calls || []).map(function (x) { return (x && x.result) ? Object.assign({}, x, { result: normStatus_(x.result) }) : x; }),
+        comment: row.comment || '', _srvComment: row.comment || '',
+        owner: uKey(row.user), ownerName: row.user || '', sheetName: row.sheet || ''
+      };
+    });
+  };
+  /* الشيت النشط: اللي كان مفتوح، وإلا شيت اليوزر الحالي، وإلا أول شيت */
+  const curName = String(state.name || (state.sheet && state.sheet.name) || '').trim();
+  const curOwner = uKey((state.sheet && state.sheet.owner) || '') || '';
+  const meKey = uKey(AUTH.u);
+  let activeKey = '';
+  if (curName) order.forEach(function (k) { if (!activeKey && groups[k].sheet === curName && (!isAdminRole() || !curOwner || groups[k].user === curOwner)) activeKey = k; });
+  if (!activeKey) order.forEach(function (k) { if (!activeKey && groups[k].user === meKey) activeKey = k; });
+  if (!activeKey) activeKey = order[0];
+  /* مكتبة الشيتات بقت من السيرفر: كتاب لكل (يوزر + شيت) بعدد صفوفه الحقيقي */
+  const prevBooks = (lib.books || []).slice();
+  lib.books = order.map(function (k) {
+    const g = groups[k];
+    const pb = prevBooks.find(function (b) { return b && String(b.name) === g.sheet && (uKey(b.owner || '') === g.user || !b.owner); });
+    return { v: 1, id: (pb && pb.id) || uid(), name: g.sheet || 'الشيت', owner: g.user, ownerName: g.userLabel,
+      at: nowIso(), customers: buildCust(g.rows), sheet: (pb && pb.sheet) || null,
+      createdAt: (pb && pb.createdAt) || nowIso() };
+  });
+  const activeBook = lib.books[order.indexOf(activeKey)] || lib.books[0] || emptyBook();
+  lib.active = activeBook.id;
+  state = activeBook;
+  state.name = activeBook.name;
+  const out = state.customers;
   if (!state.sheet || !state.sheet.headers || !state.sheet.headers.length) {
     if (out.length) {
-      const nm0 = ((srcRows || [])[0] || {}).sheet || 'الشيت';
+      const nm0 = String((state.customers[0] && state.customers[0].sheetName) || state.name || 'الشيت');
       state.sheet = { name: nm0, headers: ['الاسم', 'الرقم', 'الحالة', 'الملاحظات'],
         rows: out.map(function (c) {
           const meta = STATUS[c.status] ? STATUS[c.status].label : (c.status || '');
@@ -3016,11 +3041,10 @@ function hydrate(r){
         }) };
     }
   }
-  const ownSheets = (r.rows || []).map(function (x) { return x.sheet; }).filter(Boolean);
-  const srvName = (!isAdminRole() && ownSheets.length) ? ownSheets[ownSheets.length - 1] : ((r.sheets && r.sheets[0]) || '');
-  if (!state.sheet) state.sheet = { name: srvName || 'الشيت', headers: [], rows: [] };
-  else if (srvName && !isAdminRole()) state.sheet.name = srvName;
-  if (state && !state.name && srvName) state.name = srvName;
+  const srvName = String((state && state.name) || '').trim() || 'الشيت';
+  if (!state.sheet) state.sheet = { name: srvName, headers: [], rows: [] };
+  else if (!state.sheet.name) state.sheet.name = srvName;
+  if (state && !state.name) state.name = srvName;
   if (state) state.at = nowIso();
   saveState();
   saveCache_();
