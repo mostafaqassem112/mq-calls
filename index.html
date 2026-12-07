@@ -440,6 +440,7 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
   <div class="who"><span id="topWho">خط الشركة</span><button class="logoutBtn" id="btnLogout" type="button" hidden>خروج</button></div>
 </header>
 <div id="bookBar"></div>
+<div id="subBanner" class="warn" hidden></div>
 
 <div class="warn" id="storageWarn" hidden>التخزين في المتصفح ده مش متاح، فأي شغل هيتلغى أول ما تقفل الصفحة. افتح اللينك من كروم عادي.</div>
 
@@ -599,6 +600,45 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
     </div>
   </section>
 
+  <!-- الاشتراك -->
+  <section class="view" id="view-sub" hidden>
+    <div class="stack">
+      <div class="card">
+        <h2>اشتراك الشركة</h2>
+        <p class="hint">المبلغ والمدة وتاريخ الانتهاء وسجل الدفع. السوبر هو اللي بيضبط الأرقام ويسجل الدفعات.</p>
+        <div id="subStatus"></div>
+      </div>
+      <div class="card" id="subEditCard" hidden>
+        <h2>ضبط الاشتراك</h2>
+        <div class="lbl">المبلغ</div>
+        <input id="subAmount" type="number" inputmode="decimal" placeholder="0">
+        <div class="lbl">المدة (بالشهور)</div>
+        <input id="subMonths" type="number" inputmode="numeric" placeholder="1">
+        <div class="lbl">تاريخ البداية</div>
+        <input id="subStart" type="date">
+        <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:700;font-size:15px;cursor:pointer">
+          <input type="checkbox" id="subExempt" style="width:20px;height:20px"><span>معفى من الدفع</span>
+        </label>
+        <div class="sheet-actions"><button class="btn primary" id="btnSubSave">احفظ الاشتراك</button></div>
+      </div>
+      <div class="card" id="subPayCard" hidden>
+        <h2>تسجيل دفعة</h2>
+        <p class="hint">الدفعة بتزيد المدة من تاريخ الانتهاء الحالي (أو من النهاردة لو منتهي).</p>
+        <div class="lbl">المبلغ</div>
+        <input id="payAmount" type="number" inputmode="decimal" placeholder="0">
+        <div class="lbl">عدد الشهور</div>
+        <input id="payMonths" type="number" inputmode="numeric" placeholder="1">
+        <div class="lbl">ملاحظة (اختياري)</div>
+        <input id="payNote" type="text" placeholder="مثال: دفعة أولى">
+        <div class="sheet-actions"><button class="btn primary" id="btnPayAdd">سجّل الدفعة</button></div>
+      </div>
+      <div class="card">
+        <h2>سجل الدفع</h2>
+        <div class="list" id="subPays"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- إعدادات -->
   <section class="view" id="view-settings" hidden>
     <div class="stack">
@@ -675,6 +715,9 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
   </button>
   <button data-view="team" id="tabTeam" aria-label="الفريق">
     <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/><path d="M16 5.5a3 3 0 0 1 0 5.8M18 20v-1a5 5 0 0 0-2-4"/></svg><span>الفريق</span>
+  </button>
+  <button data-view="sub" id="tabSub" hidden aria-label="الاشتراك">
+    <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg><span>الاشتراك</span>
   </button>
   <button data-view="settings" id="tabSettings" aria-label="إعدادات">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span>إعدادات</span>
@@ -1807,6 +1850,7 @@ function renderStats(){
   }).join('') : '<div class="empty" style="padding:16px 0">لسه مفيش مكالمات.</div>';
 }
 function exportCsv(){
+  if (subBlock()) return;
   const sh = state.sheet;
   const byPhone = {};
   state.customers.forEach(function (c) { if (c.phone && !byPhone[c.phone]) byPhone[c.phone] = c; });
@@ -2033,6 +2077,7 @@ function fmtFull(t) {
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
 async function exportXlsx() {
+  if (subBlock()) return;
   const sh = state.sheet;
   toast('بجهّز الشيت...');
   await new Promise(function (r) { setTimeout(r, 50); });
@@ -2316,6 +2361,8 @@ function bind(){
     const rw2 = el('repWrap');
     if (rw2) { rw2.hidden = !!_dOn.checked || !isAdminRole(); if (_dOn.checked) { const r2 = el('repOn'); if (r2) r2.checked = false; } }
   });
+  const _bs = el('btnSubSave'); if (_bs) _bs.addEventListener('click', saveSub);
+  const _bp = el('btnPayAdd'); if (_bp) _bp.addEventListener('click', addPay);
   el('btnBackup').addEventListener('click', backup);
   el('restoreInput').addEventListener('change', e => { const f = e.target.files[0]; if (f) restore(f); e.target.value = ''; });
   el('btnExportCsv').addEventListener('click', exportCsv);
@@ -2354,6 +2401,113 @@ let authMode = 'login';
 let SRV = null;
 window.SRV_USERS = [];
 
+/* ===== الاشتراك ===== */
+let SUB = { state: 'none', daysLeft: null, end: '', amount: 0, months: 0, start: '', exempt: false, tid: '', canEdit: false, name: '' };
+function subArDate(iso){ try { return new Date(iso).toLocaleDateString('ar-EG'); } catch(e){ return ''; } }
+function subStateAr(st){
+  if (st === 'exempt') return 'معفى من الدفع';
+  if (st === 'expired') return 'منتهي';
+  if (st === 'soon') return 'بينتهي قريب';
+  if (st === 'none') return 'مفيش اشتراك متسجل';
+  return 'شغال';
+}
+function applySub_(s){
+  if (!s) return;
+  SUB = { state: s.state || 'none', daysLeft: (s.daysLeft == null ? null : s.daysLeft), end: s.end || '', amount: s.amount || 0,
+    months: s.months || 0, start: s.start || '', exempt: !!s.exempt, tid: (s.tenant && s.tenant.id) || '',
+    canEdit: !!s.canEdit, name: (s.tenant && s.tenant.name) || '' };
+  paintSubBanner_();
+}
+function subExpired(){ return SUB.state === 'expired'; }
+function subBlock(){
+  if (subExpired()) { toast('الاشتراك انتهى — تقدر تشوف بس. كلّم الإدارة عشان تجدد.'); return true; }
+  return false;
+}
+function paintSubBanner_(){
+  const b = el('subBanner'); if (!b) return;
+  if (SUB.state === 'expired') {
+    b.hidden = false;
+    b.innerHTML = '<b>الاشتراك انتهى' + (SUB.end ? ' (' + subArDate(SUB.end) + ')' : '') + '.</b> تقدر تشوف عملاءك وتحليلاتك، بس الرفع والتعديل والتصدير مقفولين.';
+  } else if (SUB.state === 'soon') {
+    b.hidden = false;
+    b.innerHTML = 'الاشتراك بينتهي ' + subArDate(SUB.end) + ' — فاضل ' + toAr(Math.max(0, SUB.daysLeft || 0)) + ' يوم.';
+  } else { b.hidden = true; b.innerHTML = ''; }
+  applySubLock_();
+}
+function applySubLock_(){
+  const lock = subExpired();
+  const t = el('tabImport'); if (t) t.style.opacity = lock ? '.45' : '';
+  const up = el('btnPaste'); if (up) up.disabled = lock;
+  const fu = el('fileInput'); if (fu) fu.disabled = lock;
+}
+async function loadSub(tid){
+  const s = getSession(); if (!s || !s.t) return;
+  try {
+    const r = await api({ action: 'sub', t: s.t, tid: tid || '' });
+    if (!r || !r.ok) return;
+    applySub_(r);
+    SUB.canEdit = !!r.canEdit;
+    renderSub(r);
+  } catch (e) {}
+}
+function renderSub(r){
+  const box = el('subStatus'); if (!box) return;
+  const rows = [
+    ['الشركة', SUB.name || (AUTH && AUTH.coname) || '—'],
+    ['الحالة', subStateAr(SUB.state)],
+    ['المبلغ', SUB.amount ? (toAr(SUB.amount) + ' جنيه') : '—'],
+    ['المدة', SUB.months ? (toAr(SUB.months) + ' شهر') : '—'],
+    ['البداية', SUB.start ? subArDate(SUB.start) : '—'],
+    ['الانتهاء', SUB.end ? subArDate(SUB.end) : '—'],
+    ['الباقي', (SUB.state === 'expired') ? 'خلص' : (SUB.daysLeft == null ? '—' : (toAr(Math.max(0, SUB.daysLeft)) + ' يوم'))]
+  ];
+  box.innerHTML = '<div class="list">' + rows.map(function (x) {
+    return '<div class="cust" style="justify-content:space-between"><span class="hint">' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>';
+  }).join('') + '</div>';
+  const pays = r.pays || [];
+  const pb = el('subPays');
+  if (pb) {
+    pb.innerHTML = pays.length ? pays.map(function (p) {
+      return '<div class="cust" style="align-items:flex-start"><div style="flex:1"><b style="display:block">' + toAr(p.amount || 0) + ' جنيه · ' + toAr(p.months || 0) + ' شهر</b>' +
+        '<span class="hint">' + esc(subArDate(p.ts)) + (p.note ? ' · ' + esc(p.note) : '') + ' · لحد ' + esc(subArDate(p.end)) + '</span></div></div>';
+    }).join('') : '<div class="hint">مفيش دفعات متسجلة لسه</div>';
+  }
+  const ce = !!SUB.canEdit;
+  const ec = el('subEditCard'); if (ec) ec.hidden = !ce;
+  const pc = el('subPayCard'); if (pc) pc.hidden = !ce;
+  if (ce) {
+    if (el('subAmount') && document.activeElement !== el('subAmount')) el('subAmount').value = SUB.amount || '';
+    if (el('subMonths') && document.activeElement !== el('subMonths')) el('subMonths').value = SUB.months || '';
+    if (el('subStart') && document.activeElement !== el('subStart')) el('subStart').value = SUB.start ? String(SUB.start).slice(0, 10) : '';
+    if (el('subExempt')) el('subExempt').checked = !!SUB.exempt;
+  }
+}
+async function saveSub(){
+  const s = getSession(); if (!s || !s.t) return;
+  const tid = SUB.tid || (isSuperRole() ? '' : '');
+  if (!tid && !isSuperRole()) { toast('مفيش شركة محددة'); return; }
+  try {
+    const r = await api({ action: 'subset', t: s.t, tid: tid, amount: el('subAmount').value, months: el('subMonths').value,
+      start: el('subStart').value ? new Date(el('subStart').value).toISOString() : '', exempt: el('subExempt').checked ? '1' : '' });
+    if (!r || !r.ok) { toast('مش عارف أحفظ (' + ((r && r.err) || '?') + ')'); return; }
+    applySub_(r); r.canEdit = true; renderSub(r);
+    toast('الاشتراك اتحدث');
+  } catch (e) { toast('مفيش نت'); }
+}
+async function addPay(){
+  const s = getSession(); if (!s || !s.t) return;
+  const tid = SUB.tid;
+  if (!tid) { toast('مفيش شركة محددة'); return; }
+  const m = Number(el('payMonths').value || 0);
+  if (!(m > 0)) { toast('اكتب عدد الشهور'); return; }
+  try {
+    const r = await api({ action: 'subpay', t: s.t, tid: tid, amount: el('payAmount').value, months: m, note: el('payNote').value || '' });
+    if (!r || !r.ok) { toast('مش عارف أسجل الدفعة (' + ((r && r.err) || '?') + ')'); return; }
+    el('payAmount').value = ''; el('payMonths').value = ''; el('payNote').value = '';
+    applySub_(r); r.canEdit = true; renderSub(r);
+    toast('الدفعة اتسجلت — الاشتراك لحد ' + subArDate(r.end));
+  } catch (e) { toast('مفيش نت'); }
+}
 async function api(o){
   let r;
   try {
@@ -2362,6 +2516,7 @@ async function api(o){
   if (!r.ok) throw new Error('السيرفر رد ' + r.status);
   let j;
   try { j = await r.json(); } catch (e) { throw new Error('السيرفر رد بصفحة مش مفهومة — جرّب تاني'); }
+  if (j && j.err === 'auth') { try { clearSession(); } catch (e) {} try { authScreen('login'); } catch (e) {} }
   return j;
 }
 function errText(r){
@@ -2562,6 +2717,8 @@ function applyRole(){
   const lo = el('btnLogout'); if (lo) lo.hidden = false;
   const uw = el('uploadWhoCard'); if (uw) uw.hidden = !admin;
   const rw = el('repWrap'); if (rw) rw.hidden = !admin;
+  const ts = el('tabSub'); if (ts) ts.hidden = !(admin || isSuperRole());
+  if (admin && !isSuperRole()) loadSub();
 }
 
 async function enterApp(sess){
@@ -2578,6 +2735,7 @@ async function enterApp(sess){
   if (isAdminRole()) bindAdminExtras();
   if (isSuperRole()) { showView('companies'); await loadTenants(); return; }
   await syncPull();
+  loadSub();
 }
 
 function logout(silent){
@@ -2626,6 +2784,16 @@ function hydrate(r){
     });
   });
   state.customers = out;
+  if (!state.sheet || !state.sheet.headers || !state.sheet.headers.length) {
+    if (out.length) {
+      const nm0 = ((r.rows || [])[0] || {}).sheet || 'الشيت';
+      state.sheet = { name: nm0, headers: ['الاسم', 'الرقم', 'الحالة', 'الملاحظات'],
+        rows: out.map(function (c) {
+          const meta = (typeof STATUS_META !== 'undefined' && STATUS_META[c.status]) ? STATUS_META[c.status].label : (c.status || '');
+          return [c.name || '', c.phone || '', meta, c.comment || ''];
+        }) };
+    }
+  }
   const ownSheets = (r.rows || []).map(function (x) { return x.sheet; }).filter(Boolean);
   const srvName = (!isAdminRole() && ownSheets.length) ? ownSheets[ownSheets.length - 1] : ((r.sheets && r.sheets[0]) || '');
   if (!state.sheet) state.sheet = { name: srvName || 'الشيت', headers: [], rows: [] };
@@ -2638,6 +2806,7 @@ function hydrate(r){
   refreshUploadUsers();
 }
 function srvCall(c, status, note){
+  if (subExpired()) return;
   const s = getSession();
   if (!s || !s.t || !c || !c.phone) return;
   api({ action: 'call', t: s.t, phone: c.phone, result: status || '', note: note || '', ts: nowIso(), comment: (c.comment || '') })
@@ -2665,6 +2834,7 @@ function splitEven_(arr, n){
   return out;
 }
 async function pushUploadRows(items, meta){
+  if (subBlock()) return;
   const targets = distTargets_();
   if (!targets.length) {
     if (isAdminRole()) toast(el('distOn') && el('distOn').checked ? 'اختار اليوزرز اللي هياخدوا الشيت' : 'اختار اليوزر الأول عشان الشيت يوصل له');
@@ -2732,7 +2902,9 @@ async function loadTenants(){
       const cls = t.status === 'active' ? 'ok' : 'off';
       return '<div class="cust" style="align-items:flex-start">' +
         '<div style="flex:1"><b style="display:block">' + esc(t.name) + '</b>' +
-        '<span class="hint">' + toAr(t.users) + ' يوزر · ' + toAr(t.rows) + ' صف · ' + esc(fmtDate2(t.created)) + '</span></div>' +
+        '<span class="hint">' + toAr(t.users) + ' يوزر · ' + toAr(t.rows) + ' صف · ' + esc(fmtDate2(t.created)) + '</span>' +
+        '<span class="hint" style="display:block">' + esc(subStateAr(t.subState)) + (t.subEnd ? (' · لحد ' + esc(subArDate(t.subEnd))) : '') + '</span></div>' +
+        '<button class="btn ghost" data-subco="' + esc(t.id) + '" style="margin-inline-start:8px">الاشتراك</button>' +
         '<span class="pill ' + cls + '" style="margin-inline-start:8px">' + st + '</span>' +
         '<button class="btn primary" data-open="' + esc(t.id) + '" style="margin-inline-start:8px">افتح الشركة</button>' +
         '<button class="btn ghost" data-co="' + esc(t.id) + '" data-st="' + (t.status === 'active' ? 'suspended' : 'active') + '" style="margin-inline-start:8px">' +
@@ -2808,6 +2980,8 @@ function bindCompanies(){
   if (box) box.addEventListener('click', async function (e) {
     const dc = e.target.closest('[data-delco]');
     if (dc) { e.preventDefault(); await delCompany(dc.dataset.delco, dc.dataset.name); return; }
+    const sc = e.target.closest('[data-subco]');
+    if (sc) { e.preventDefault(); SUB.tid = sc.dataset.subco; showView('sub'); await loadSub(sc.dataset.subco); return; }
     const op = e.target.closest('[data-open]');
     if (op) { e.preventDefault(); await openCompany(op.dataset.open); return; }
     const t = e.target.closest('[data-co]'); if (!t) return;
@@ -2921,6 +3095,7 @@ function renderCompare(){
 
 /* ===== ملف مجمّع: شيت واحد بكل الصفوف ===== */
 function exportCombined(onlyUser){
+  if (subBlock()) return;
   if (!isAdminRole()) return;
   const all = onlyUser ? state.customers.filter(function (c) { return c.owner === uKey(onlyUser); }) : state.customers;
   if (!all.length) return toast(onlyUser ? 'اليوزر ده مفيش عنده صفوف' : 'مفيش بيانات لسه');
