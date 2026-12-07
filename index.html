@@ -644,7 +644,7 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
     <div class="stack">
       <div class="card">
         <h2>نسخة احتياطية</h2>
-        <p class="hint">البيانات محفوظة على الموبايل ده بس. نزّل نسخة كل فترة.</p>
+        <p class="hint">بياناتك محفوظة على السيرفر في شيت شركتك، وفيه كمان نسخة على الجهاز عشان تشتغل من غير نت. نزّل نسخة احتياطية كل فترة.</p>
         <div class="sheet-actions">
           <button class="btn" id="btnBackup">نزّل نسخة</button>
           <label class="btn ghost" style="cursor:pointer">رجّع نسخة<input type="file" id="restoreInput" accept=".json" style="display:none"></label>
@@ -822,23 +822,53 @@ function switchBook(id){
   lib.active = id; state = b; origBuf = null; ui.filter = 'new'; ui.q = '';
   saveState(); renderAll(); renderSettings();
 }
-function deleteBook(id){
+async function wipeBookServer_(book){
+  const s = getSession();
+  if (!s || !s.t || !isAdminRole()) return { rows: 0, users: 0, failed: 0 };
+  const shName = String((book.sheet && book.sheet.name) || book.name || '').trim();
+  const owners = {};
+  (book.customers || []).forEach(function (c) { if (c.owner) owners[c.owner] = c.ownerName || c.owner; });
+  let rows = 0, users = 0, failed = 0;
+  const keys = Object.keys(owners);
+  for (let i = 0; i < keys.length; i++) {
+    try {
+      const r = await api({ action: 'replace', t: s.t, user: owners[keys[i]], name: shName, rows: [] });
+      if (r && r.ok) { rows += (r.removed || 0); users++; } else failed++;
+    } catch (e) { failed++; }
+  }
+  return { rows: rows, users: users, failed: failed };
+}
+async function deleteBook(id){
   if (!isAdminRole()) return;
   const b = lib.books.find(function (x) { return x.id === id; });
   if (!b) return;
-  if (!confirm('هتمسح شيت «' + b.name + '» وكل نتايج مكالماته. متأكد؟')) return;
+  const n = (b.customers || []).length;
+  if (!confirm('هتمسح شيت «' + b.name + '» (' + n + ' عميل) من الجهاز ومن السيرفر. متأكد؟')) return;
+  toast('بمسح من السيرفر...');
+  const r = await wipeBookServer_(b);
+  if (r.failed) { toast('مش قادر أمسح من السيرفر — الشيت زي ما هو، جرّب تاني'); return; }
   lib.books = lib.books.filter(function (x) { return x.id !== id; });
   idbDel('orig:' + id);
   if (lib.active === id) { const nb = lib.books[0]; lib.active = nb ? nb.id : null; state = nb || emptyBook(); origBuf = null; }
-  saveState(); renderAll(); renderSettings(); toast('اتمسح الشيت');
+  saveState(); renderAll(); renderSettings();
+  toast('اتمسح الشيت — ' + toAr(r.rows) + ' صف اتشال من السيرفر');
 }
-function wipeAll(){
+async function wipeAll(){
   if (!isAdminRole()) return;
-  if (!confirm('هتمسح كل الشيتات وكل النتايج. متأكد؟')) return;
-  lib.books.forEach(function (b) { idbDel('orig:' + b.id); });
+  const books = lib.books.slice();
+  if (!confirm('هتمسح كل الشيتات (' + books.length + ') وكل نتايج المكالمات من الجهاز ومن السيرفر. متأكد؟')) return;
+  toast('بمسح من السيرفر...');
+  let rows = 0, failed = 0;
+  for (let i = 0; i < books.length; i++) {
+    const r = await wipeBookServer_(books[i]);
+    rows += r.rows; failed += r.failed;
+  }
+  if (failed) { toast('فيه شيت مش قادر أمسحه من السيرفر — جرّب تاني'); return; }
+  books.forEach(function (b) { idbDel('orig:' + b.id); });
   idbDel('orig');
   lib = { v: 4, active: null, books: [] }; state = emptyBook(); origBuf = null;
-  saveState(); renderAll(); renderSettings(); showView('list'); toast('اتمسحت كل الشيتات');
+  saveState(); renderAll(); renderSettings(); showView('list');
+  toast('اتمسحت كل الشيتات — ' + toAr(rows) + ' صف اتشال من السيرفر');
 }
 function toAr(x){ return String(x).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
 function renderBooks(){
@@ -891,7 +921,7 @@ const STATUS = {
   subscribed:   { label: 'تم الاشتراك', cls: 'interested' },
   wrong:        { label: 'رقم غلط',  cls: 'noanswer' }
 };
-const STATUS_ORDER = ['new','noanswer','busy','interested','notinterested','callback','alreadysub','subscribed','answered'];
+const STATUS_ORDER = ['new','noanswer','busy','interested','notinterested','callback','alreadysub','subscribed','wrong','answered'];
 const BTN_ORDER = ['noanswer','busy','interested','notinterested','callback','alreadysub','subscribed','wrong'];
 const ANSWERED_SET = ['answered','interested','notinterested','alreadysub','subscribed'];
 const store = { ok: true };
@@ -1169,14 +1199,23 @@ function renderChips(){
     '<span class="n">' + n + '</span></button>'
   ).join('');
 }
+function normSearch_(s){
+  let t = String(s == null ? '' : s).toLowerCase();
+  [String.fromCharCode(0x623), String.fromCharCode(0x625), String.fromCharCode(0x622), String.fromCharCode(0x671)].forEach(function (ch) { t = t.split(ch).join(String.fromCharCode(0x627)); });
+  t = t.split(String.fromCharCode(0x649)).join(String.fromCharCode(0x64A));
+  t = t.split(String.fromCharCode(0x629)).join(String.fromCharCode(0x647));
+  t = t.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+  t = t.split('').filter(function (ch) { const k = ch.charCodeAt(0); return !(k >= 0x64B && k <= 0x652) && k !== 0x640; }).join('');
+  return t.replace(/\s+/g, ' ').trim();
+}
 function filteredCustomers(){
-  const q = ui.q.trim().toLowerCase();
+  const q = normSearch_(ui.q);
   return visCust().filter(c => {
     if (ui.filter === 'bad' && c.valid) return false;
     if (ui.filter === 'new' && !c.valid) return false;
     if (ui.filter !== 'all' && ui.filter !== 'bad' && (!c.valid || c.status !== ui.filter)) return false;
     if (!q) return true;
-    return (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.raw || '').includes(q);
+    return normSearch_(c.name || '').indexOf(q) >= 0 || normSearch_(c.phone || '').indexOf(q) >= 0 || normSearch_(c.raw || '').indexOf(q) >= 0;
   });
 }
 function renderList(){
@@ -1254,6 +1293,13 @@ function openSheet(id){
 }
 function closeSheet(){
   stopRec();
+  try {
+    const c0 = ui.sheetId ? getCustomer(ui.sheetId) : null;
+    if (c0 && String(c0.comment || '') !== String(c0._srvComment == null ? '' : c0._srvComment)) {
+      c0._srvComment = c0.comment || '';
+      srvCall(c0, '', '');
+    }
+  } catch (e) {}
   ui.sheetId = null;
   el('sheet').hidden = true;
   document.body.style.overflow = '';
@@ -1857,48 +1903,37 @@ function exportCsv(){
   let headers, rows;
   if (sh && sh.rows && sh.rows.length) {
     const width = sh.width || Math.max.apply(null, [1].concat(sh.rows.map(function (r) { return r.length; })));
-    headers = sh.headers ? sh.headers.slice(0, width) : null;
-    if (!headers) headers = [];
+    headers = sh.headers ? sh.headers.slice(0, width) : [];
     for (let i = headers.length; i < width; i++) headers.push('عمود ' + (i + 1));
-    rows = sh.rows.map(function (r) {
-      const a = r.slice(0, width);
-      while (a.length < width) a.push('');
-      return a;
-    });
+    rows = sh.rows.map(function (r) { const a = r.slice(0, width); while (a.length < width) a.push(''); return a; });
   } else {
     headers = ['الاسم', 'الرقم'];
     rows = state.customers.map(function (c) { return [c.name || '', c.phone || c.raw || '']; });
   }
-  const used = {};
+  const iCom = headers.indexOf('كومنت');
+  const iSt = headers.indexOf('الحالة');
+  const iDt = headers.indexOf('تاريخ آخر مكالمة');
+  const addCom = iCom < 0, addSt = iSt < 0, addDt = iDt < 0;
+  const stLabel = function (c) { return c ? (c.valid ? (STATUS[c.status] ? STATUS[c.status].label : c.status || '') : 'رقم غلط') : ''; };
   const out = [];
   rows.forEach(function (r) {
     const c = sh && sh.phoneCol != null ? byPhone[normalizePhone(r[sh.phoneCol]).phone] : null;
-    if (c) used[c.id] = true;
     const last = c && c.calls.length ? c.calls[c.calls.length - 1].t : '';
-    out.push(r.concat([
-      c ? (c.comment || '') : '',
-      c ? (c.valid ? STATUS[c.status].label : 'رقم غلط') : '',
-      last ? fmtShort(last) : ''
-    ]));
+    const row = r.slice();
+    if (!addCom) row[iCom] = c ? (c.comment || '') : (row[iCom] || '');
+    if (!addSt) row[iSt] = c ? stLabel(c) : (row[iSt] || '');
+    if (!addDt) row[iDt] = last ? fmtShort(last) : (row[iDt] || '');
+    if (addCom) row.push(c ? (c.comment || '') : '');
+    if (addSt) row.push(stLabel(c));
+    if (addDt) row.push(last ? fmtShort(last) : '');
+    out.push(row);
   });
-  state.customers.forEach(function (c) {
-    if (used[c.id]) return;
-    const row = [];
-    for (let i = 0; i < headers.length; i++) row.push('');
-    if (sh) {
-      if (sh.nameCol >= 0) row[sh.nameCol] = c.name || '';
-      if (sh.phoneCol >= 0) row[sh.phoneCol] = c.phone || c.raw || '';
-    } else {
-      row[0] = c.name || ''; row[1] = c.phone || c.raw || '';
-    }
-    const last = c.calls.length ? c.calls[c.calls.length - 1].t : '';
-    out.push(row.concat([c.comment || '', c.valid ? STATUS[c.status].label : 'رقم غلط', last ? fmtShort(last) : '']));
-  });
-  const all = [headers.concat(['كومنت', 'الحالة', 'تاريخ آخر مكالمة'])].concat(out);
+  const tail = (addCom ? ['كومنت'] : []).concat(addSt ? ['الحالة'] : []).concat(addDt ? ['تاريخ آخر مكالمة'] : []);
+  const all = [headers.concat(tail)].concat(out);
   const csv = '\uFEFF' + all.map(function (r) {
     return r.map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(',');
   }).join('\r\n');
-  download('نتائج-المكالمات.csv', csv, 'text/csv;charset=utf-8');
+  download(nameOfSheet_() + '.csv', csv, 'text/csv;charset=utf-8');
 }
 /* ===== تصدير XLSX من نفس الملف الأصلي ===== */
 const CRC_TABLE = (function () {
@@ -2239,7 +2274,7 @@ async function exportXlsx() {
     const files = [];
     for (const n of Object.keys(entries)) { const en = entries[n]; files.push({ name: n, data: en.data, method: en.method, crc: en.crc, usize: en.usize }); }
     const zipBytes = buildZip(files);
-    downloadBlob('نتائج-المكالمات.xlsx', new Blob([zipBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    downloadBlob(nameOfSheet_() + '.xlsx', new Blob([zipBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     toast('اتنزل الشيت (' + sheetPaths.length + ' صفحة: ' + matched + ' صف متطابق، ' + skipped + ' صفحة مش بيانات زي ما هي)');
   } catch (e) {
     toast('التصدير فشل: ' + e.message);
@@ -2399,6 +2434,7 @@ function bind(){
     const rows = parseDelimited(text);
     const res = extractCustomers(rows);
     if (!res.items.length) { toast('مفيش أرقام في النص'); return; }
+    if (!distTargets_().length) { toast(isAdminRole() ? 'اختار اليوزر الأول عشان الشيت يوصل له' : 'مش عارف أرفع الشيت — اقفل وافتح تاني'); return; }
     applyTarget({ mode: 'new', name: uniqueName('أرقام ملصوقة ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })) });
     renderReport(importItems(res.items, res.meta));
     el('pasteBox').value = '';
@@ -2669,7 +2705,10 @@ async function authSubmit(ev){
   if (!pass && authMode !== 'login') return authErr('اكتب الباسورد');
   const label = btn.textContent;
   let switched = false;
-  btn.disabled = true; btn.textContent = 'لحظة…';
+  btn.disabled = true; btn.textContent = 'بدخل...';
+  clearTimeout(window.__authT1); clearTimeout(window.__authT2);
+  window.__authT1 = setTimeout(function () { if (btn.disabled) btn.textContent = 'بجيب بياناتك...'; }, 1500);
+  window.__authT2 = setTimeout(function () { if (btn.disabled) btn.textContent = 'ثواني وهيفتح...'; }, 4500);
   try {
     if (authMode === 'setup') {
       if (pass.length < 6) throw new Error('الباسورد ٦ حروف على الأقل');
@@ -2735,6 +2774,7 @@ async function authSubmit(ev){
     el('authPass').value = '';
     el('authPass').focus();
   } finally {
+    clearTimeout(window.__authT1); clearTimeout(window.__authT2);
     btn.disabled = false;
     if (!switched) btn.textContent = label;
   }
@@ -2830,22 +2870,30 @@ function hydrate(r){
   }
   const old = {};
   state.customers.forEach(function (c) { if (c.phone) old[c.phone] = c; });
+  const bookSheet = String((state.sheet && state.sheet.name) || state.name || '').trim();
+  let srcRows = r.rows || [];
+  if (isAdminRole() && bookSheet) {
+    const same = srcRows.filter(function (x) { return String(x.sheet || '').trim() === bookSheet; });
+    if (same.length) srcRows = same;
+  }
   const out = [];
-  (r.rows || []).forEach(function (row) {
+  srcRows.forEach(function (row) {
     const prev = old[row.phone];
+    const ph = normalizePhone(row.raw || row.phone);
     out.push({
-      id: prev ? prev.id : uid(), name: row.name || '', raw: row.raw || row.phone, phone: fixPhone_(row.phone),
-      valid: true, reason: '', status: row.status || 'new', calls: row.calls || [], comment: row.comment || '',
+      id: prev ? prev.id : uid(), name: row.name || '', raw: row.raw || row.phone, phone: ph.phone || fixPhone_(row.phone),
+      valid: ph.valid, reason: ph.reason, status: row.status || 'new', calls: row.calls || [], comment: row.comment || '',
+      _srvComment: row.comment || '',
       owner: uKey(row.user), ownerName: row.user || '', sheetName: row.sheet || ''
     });
   });
   state.customers = out;
   if (!state.sheet || !state.sheet.headers || !state.sheet.headers.length) {
     if (out.length) {
-      const nm0 = ((r.rows || [])[0] || {}).sheet || 'الشيت';
+      const nm0 = ((srcRows || [])[0] || {}).sheet || 'الشيت';
       state.sheet = { name: nm0, headers: ['الاسم', 'الرقم', 'الحالة', 'الملاحظات'],
         rows: out.map(function (c) {
-          const meta = (typeof STATUS_META !== 'undefined' && STATUS_META[c.status]) ? STATUS_META[c.status].label : (c.status || '');
+          const meta = STATUS[c.status] ? STATUS[c.status].label : (c.status || '');
           return [c.name || '', c.phone || '', meta, c.comment || ''];
         }) };
     }
@@ -2866,7 +2914,7 @@ function srvCall(c, status, note){
   const s = getSession();
   if (!s || !s.t || !c || !c.phone) return;
   api({ action: 'call', t: s.t, phone: c.phone, result: status || '', note: note || '', ts: nowIso(), comment: (c.comment || '') })
-    .then(function (r) { if (r && r.ok === false && r.err === 'auth') { clearSession(); authScreen('login'); } })
+    .then(function (r) { if (r && r.ok) { c._srvComment = c.comment || ''; } else if (r && r.err === 'auth') { clearSession(); authScreen('login'); } })
     .catch(function () { toast('النتيجة اتحفظت على الجهاز — مش اتزامنت مع السيرفر'); });
 }
 function distTargets_(){
@@ -3056,10 +3104,10 @@ function bindCompanies(){
 function refreshUploadUsers(){
   const sel = el('uploadUser');
   if (!sel) return;
-  const list = window.SRV_USERS.filter(function (u) { return u.role !== 'admin'; });
+  const list = window.SRV_USERS.slice();
   const cur = sel.value;
   sel.innerHTML = '<option value="">— اختار اليوزر —</option>' + list.map(function (u) {
-    return '<option value="' + esc(u.u) + '">' + esc(u.u) + (u.claimed ? '' : ' (لسه مادخلش)') + '</option>';
+    return '<option value="' + esc(u.u) + '">' + esc(u.u) + (u.role === 'admin' ? ' · أدمن' : '') + (u.claimed ? '' : ' (لسه مادخلش)') + '</option>';
   }).join('');
   if (cur) sel.value = cur;
   const wrap = el('distWrap'), box = el('distUsers');
@@ -3076,6 +3124,41 @@ function refreshUploadUsers(){
     const on = el('distOn');
     if (on) { sel.hidden = !!on.checked; box.hidden = !on.checked; const mw = el('distModeWrap'); if (mw) mw.hidden = !on.checked; }
   }
+}
+function nameOfSheet_(){
+  let n = String((state.sheet && state.sheet.name) || (state && state.name) || 'نتائج-المكالمات').trim();
+  n = n.replace(/[\\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return n || 'نتائج-المكالمات';
+}
+function renderUserColCard(){
+  const card = el('userColCard'), sel = el('userColSel');
+  if (!card || !sel) return;
+  const sh = state.sheet;
+  const hs = (sh && sh.headers) ? sh.headers : [];
+  if (!hs.length) { card.hidden = true; return; }
+  card.hidden = false;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— اختار عمود —</option>' + hs.map(function (h, i) {
+    return '<option value="' + i + '">' + esc(String(h || ('عمود ' + (i + 1)))) + '</option>';
+  }).join('');
+  if (cur !== '' && hs[+cur] != null) sel.value = cur;
+  else if (sh && sh.userCol != null && hs[+sh.userCol] != null) sel.value = String(sh.userCol);
+}
+function syncUsersFromBooks(){
+  if (!isAdminRole()) return 0;
+  const have = {};
+  (window.SRV_USERS || []).forEach(function (u) { have[uKey(u.u)] = 1; });
+  const add = [];
+  (lib.books || []).forEach(function (b) {
+    (b.customers || []).forEach(function (c) {
+      const k = c.owner ? uKey(c.owner) : '';
+      if (!k || have[k]) return;
+      have[k] = 1;
+      add.push({ u: c.owner, name: c.ownerName || c.owner, role: 'user', claimed: true, local: true });
+    });
+  });
+  if (add.length) { window.SRV_USERS = (window.SRV_USERS || []).concat(add); refreshUploadUsers(); }
+  return add.length;
 }
 function renderTeam(){
   if (!isAdminRole()) return;
@@ -3297,7 +3380,7 @@ function isCallbackStatus_(s) { const v = String(s == null ? '' : s).trim(); ret
 function rsDate(iso) { if (!iso) return ''; try { return new Date(iso).toLocaleDateString('ar-EG'); } catch (e) { return String(iso).slice(0, 10); } }
 function refreshRsUsers() {
   const box = el('rsUsers'); if (!box) return;
-  const list = (window.SRV_USERS || []).filter(function (u) { return u.role !== 'admin'; });
+  const list = (window.SRV_USERS || []).slice();
   const prev = {};
   Array.prototype.slice.call(box.querySelectorAll('input[type=checkbox]')).forEach(function (i) { prev[i.value] = i.checked; });
   box.innerHTML = list.map(function (u) {
