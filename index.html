@@ -2076,6 +2076,58 @@ function fmtFull(t) {
   const p = function (n) { return (n < 10 ? '0' : '') + n; };
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
+function buildXlsxBase_(headers, rows){
+  /* شيت XLSX من الصفر لما مفيش ملف أصلي مرفوع (بيانات جاية من السيرفر) */
+  const enc = new TextEncoder();
+  const all = [headers || []].concat(rows || []);
+  let maxc = 1;
+  all.forEach(function (r) { if (r && r.length > maxc) maxc = r.length; });
+  const cellXml = function (cells, rn) {
+    let out = '';
+    (cells || []).forEach(function (v, k) {
+      if (v === '' || v == null) return;
+      const ref = colLetter(k) + rn;
+      if (typeof v === 'number' && isFinite(v)) out += '<c r="' + ref + '"><v>' + v + '</v></c>';
+      else out += '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + escXml(String(v)) + '</t></is></c>';
+    });
+    return out;
+  };
+  let sd = '';
+  all.forEach(function (r, i) { const rn = i + 1; sd += '<row r="' + rn + '">' + cellXml(r, rn) + '</row>'; });
+  const dim = 'A1:' + colLetter(Math.max(0, maxc - 1)) + Math.max(1, all.length);
+  const sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<dimension ref="' + dim + '"/><sheetViews><sheetView workbookViewId="0"/></sheetViews>'
+    + '<sheetFormatPr defaultRowHeight="15"/>'
+    + '<cols><col min="1" max="' + maxc + '" width="18" customWidth="1"/></cols>'
+    + '<sheetData>' + sd + '</sheetData></worksheet>';
+  const sheetName = String((state.sheet && state.sheet.name) || 'الشيت').replace(/[\/?*[]:]/g, ' ').slice(0, 31) || 'Sheet1';
+  const typesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    + '</Types>';
+  const relsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    + '</Relationships>';
+  const wbXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<sheets><sheet name="' + escXml(sheetName) + '" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+    + '</Relationships>';
+  return buildZip([
+    { name: '[Content_Types].xml', data: enc.encode(typesXml), method: 0 },
+    { name: '_rels/.rels', data: enc.encode(relsXml), method: 0 },
+    { name: 'xl/workbook.xml', data: enc.encode(wbXml), method: 0 },
+    { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(wbRels), method: 0 },
+    { name: 'xl/worksheets/sheet1.xml', data: enc.encode(sheetXml), method: 0 }
+  ]);
+}
 async function exportXlsx() {
   if (subBlock()) return;
   const sh = state.sheet;
@@ -2089,6 +2141,7 @@ async function exportXlsx() {
     }
     if (!bytes) bytes = await idbGet('orig:' + state.id);
     if (!bytes && state.id && lib.legacyId === state.id) bytes = await idbGet('orig');
+    if (!bytes && sh && (sh.headers || []).length) bytes = buildXlsxBase_(sh.headers, sh.rows || []);
     if (!bytes) { updateExportNote(true); return; }
     updateExportNote();
     if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
