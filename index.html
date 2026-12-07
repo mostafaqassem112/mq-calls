@@ -931,7 +931,7 @@ function renderBooks(){
     return;
   }
   const tabs = lib.books.map(function (b) {
-    const cnt = (isAdminRole()) ? b.customers.length : b.customers.filter(function (x) { return x.owner === window.AUTH.u; }).length;
+    const cnt = (b.count != null && b.id !== lib.active) ? b.count : ((isAdminRole()) ? b.customers.length : b.customers.filter(function (x) { return x.owner === window.AUTH.u; }).length);
     return '<button class="btab' + (b.id === lib.active ? ' on' : '') + '" data-book="' + b.id + '"><bdi class="bname">' + esc(b.name) + '</bdi><span class="bbadge">' + toAr(cnt) + '</span></button>';
   }).join('');
   const a = state;
@@ -1823,6 +1823,10 @@ function extractCustomers(rows){
 
 function defOwner_( ){ try{ if(isAdminRole()) return ''; return uKey((window.AUTH && window.AUTH.u) || ''); }catch(e){ return ''; } }
 function importItems(items, meta){
+  if (!distTargets_().length) {
+    toast('مفيش يوزر مختار — مفيش حاجة اتسجلت. اختار اليوزر الأول وبعدين ارفع');
+    return { added: 0, dup: 0, bad: 0, badList: [], blocked: true };
+  }
   if (meta) state.sheet = meta;
   const existing = new Set(state.customers.map(c => c.phone).filter(Boolean));
   const seen = new Set();
@@ -2434,6 +2438,10 @@ function bind(){
     const f = e.target.files[0]; if (!f) return;
     let rb = null, done = false;
     try {
+      if (isAdminRole() && !(el('distOn') && el('distOn').checked) && !(el('uploadUser') && el('uploadUser').value)) {
+        el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">مفيش يوزر مختار — مفيش حاجة اتسجلت. اختار اليوزر اللي الشيت هيتبعت له، وبعدين ارفع الملف.</div>';
+        e.target.value = ''; return;
+      }
       if (f.size > 120 * 1024 * 1024) { el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">الملف كبير أوي (' + Math.round(f.size / 1048576) + ' ميجا). احفظ نسخة أخف فيها الصفوف اللي فيها أرقام بس وارفعها.</div>'; e.target.value = ''; return; }
       setBusy('بقرا الملف... ممكن ياخد كام ثانية لو الملف كبير');
       await new Promise(function (r) { setTimeout(r, 80); });
@@ -2959,7 +2967,8 @@ async function syncPull(){
   if (!s || !s.t) return;
   window.SRV_LOADING = true; window.SRV_FAIL = false;
   try {
-    const r = await api({ action: 'pull', t: s.t });
+    const wantSheet = String((state && (state.name || (state.sheet && state.sheet.name))) || '').trim();
+    const r = await api({ action: 'pull', t: s.t, sheet: wantSheet });
     if (!r.ok) { if (r.err === 'auth') { clearSession(); authScreen('login'); return; } window.SRV_FAIL = true; return; }
     hydrate(r);
   } catch (e) {
@@ -3019,17 +3028,35 @@ function hydrate(r){
   if (!activeKey) activeKey = order[0];
   /* مكتبة الشيتات بقت من السيرفر: كتاب لكل (يوزر + شيت) بعدد صفوفه الحقيقي */
   const prevBooks = (lib.books || []).slice();
-  lib.books = order.map(function (k) {
+  const srvMeta = (r.sheetsMeta && r.sheetsMeta.length) ? r.sheetsMeta : null;
+  if (srvMeta) {
+    let am = null;
+    if (curName) am = srvMeta.find(function (m) { return String(m.sheet) === curName && (!isAdminRole() || !curOwner || uKey(m.user) === curOwner); });
+    if (!am) am = srvMeta.find(function (m) { return uKey(m.user) === meKey; });
+    if (!am) am = srvMeta[0];
+    lib.books = srvMeta.map(function (m) {
+      const pb = prevBooks.find(function (b) { return b && String(b.name) === String(m.sheet) && (uKey(b.owner || '') === uKey(m.user) || !b.owner); });
+      const isActive = (m === am);
+      return { v: 1, id: (pb && pb.id) || uid(), name: String(m.sheet || 'الشيت'), owner: uKey(m.user), ownerName: m.user || '',
+        at: nowIso(), customers: isActive ? buildCust(rowsAll) : ((pb && pb.customers) || []), count: Number(m.count || 0),
+        sheet: (pb && pb.sheet) || null, createdAt: (pb && pb.createdAt) || nowIso() };
+    });
+    const ab = lib.books[srvMeta.indexOf(am)] || lib.books[0] || emptyBook();
+    lib.active = ab.id; state = ab; state.name = ab.name;
+  }
+  if (!srvMeta) lib.books = order.map(function (k) {
     const g = groups[k];
     const pb = prevBooks.find(function (b) { return b && String(b.name) === g.sheet && (uKey(b.owner || '') === g.user || !b.owner); });
     return { v: 1, id: (pb && pb.id) || uid(), name: g.sheet || 'الشيت', owner: g.user, ownerName: g.userLabel,
       at: nowIso(), customers: buildCust(g.rows), sheet: (pb && pb.sheet) || null,
       createdAt: (pb && pb.createdAt) || nowIso() };
   });
-  const activeBook = lib.books[order.indexOf(activeKey)] || lib.books[0] || emptyBook();
-  lib.active = activeBook.id;
-  state = activeBook;
-  state.name = activeBook.name;
+  if (!srvMeta) {
+    const activeBook = lib.books[order.indexOf(activeKey)] || lib.books[0] || emptyBook();
+    lib.active = activeBook.id;
+    state = activeBook;
+    state.name = activeBook.name;
+  }
   const out = state.customers;
   if (!state.sheet || !state.sheet.headers || !state.sheet.headers.length) {
     if (out.length) {
@@ -3254,7 +3281,8 @@ function refreshUploadUsers(){
   const sel = el('uploadUser');
   if (!sel) return;
   const list = window.SRV_USERS.slice();
-  const cur = sel.value;
+  const cur = sel.value || window.__upUser || '';
+  if (!sel.__boundUser) { sel.__boundUser = true; sel.addEventListener('change', function () { window.__upUser = sel.value; }); }
   sel.innerHTML = '<option value="">— اختار اليوزر —</option>' + list.map(function (u) {
     return '<option value="' + esc(u.u) + '">' + esc(u.u) + (u.role === 'admin' ? ' · أدمن' : '') + (u.claimed ? '' : ' (لسه مادخلش)') + '</option>';
   }).join('');
