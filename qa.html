@@ -197,7 +197,7 @@ textarea:focus{border-color:var(--teal);background:#fff}
   .tabs{max-width:900px;margin:0 auto;border:1px solid var(--hair);border-radius:16px 16px 0 0;inset-inline:0;left:50%;transform:translateX(-50%)}
   .stats{grid-template-columns:repeat(3,1fr)}
 }
-.busy{display:flex;align-items:center;gap:12px;padding:16px;margin-top:12px;background:#eef6f3;border-radius:14px}.spin{width:22px;height:22px;border:3px solid #cfe3dc;border-top-color:#2f7d6d;border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.busy{display:flex;align-items:center;gap:12px;padding:16px;margin-top:12px;background:#eef6f3;border-radius:14px;flex-wrap:wrap}.pbar{flex:1 1 160px;min-width:120px;height:10px;background:#d8e8e2;border-radius:999px;overflow:hidden}.pbar>i{display:block;height:100%;width:0;background:#2f7d6d;border-radius:999px;transition:width .25s ease}.pnum{font-variant-numeric:tabular-nums;color:#2f7d6d;font-weight:700}.spin{width:22px;height:22px;border:3px solid #cfe3dc;border-top-color:#2f7d6d;border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .btabs{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 4px;-webkit-overflow-scrolling:touch}
 .btab{flex:0 0 auto;border:1px solid #d7ddd9;background:#fff;border-radius:12px;padding:9px 14px;font:inherit;font-weight:700;color:#3a4540;display:flex;gap:8px;align-items:center;min-height:44px}
 .btab small{background:#eef2ef;border-radius:8px;padding:1px 7px;font-size:12px}
@@ -404,6 +404,9 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
   .tabs>button{flex:0 0 auto;min-width:96px}
   #appWrap{padding-bottom:104px}
 }
+.bookpick{display:flex;gap:8px;align-items:center;margin:0 0 8px}
+.bookpick label{font-size:13px;color:#6b6b6b;white-space:nowrap}
+#bookSel{flex:1;min-height:44px;border:1px solid #ddd9d6;border-radius:12px;padding:10px;background:#fff;font-size:15px}
 </style>
 </head>
 <body>
@@ -868,7 +871,7 @@ async function wipeBookServer_(book){
   const keys = Object.keys(owners);
   for (let i = 0; i < keys.length; i++) {
     try {
-      const r = await api({ action: 'replace', t: s.t, user: owners[keys[i]], name: shName, rows: [] });
+      const r = await api({ action: 'replace', t: s.t, user: owners[keys[i]], name: shName, sheet: shName, rows: [], baseUpd: bookUpd_(owners[keys[i]], shName) });
       if (r && r.ok) { rows += (r.removed || 0); users++; } else failed++;
     } catch (e) { failed++; }
   }
@@ -876,6 +879,7 @@ async function wipeBookServer_(book){
 }
 async function deleteBook(id){
   if (!isAdminRole()) return;
+  if (subBlock()) return;
   const b = lib.books.find(function (x) { return x.id === id; });
   if (!b) return;
   const n = (b.customers || []).length;
@@ -891,6 +895,7 @@ async function deleteBook(id){
   toast('اتمسح الشيت — ' + toAr(r.rows) + ' صف اتشال من السيرفر');
 }
 async function wipeAll(){
+  if (subBlock()) return;
   if (!isAdminRole()) return;
   const books = lib.books.slice();
   if (!confirm('هتمسح كل الشيتات (' + books.length + ') وكل نتايج المكالمات من الجهاز ومن السيرفر. متأكد؟')) return;
@@ -931,24 +936,93 @@ function renderBooks(){
     return;
   }
   const tabs = lib.books.map(function (b) {
-    const cnt = (isAdminRole()) ? b.customers.length : b.customers.filter(function (x) { return x.owner === window.AUTH.u; }).length;
-    return '<button class="btab' + (b.id === lib.active ? ' on' : '') + '" data-book="' + b.id + '"><bdi class="bname">' + esc(b.name) + '</bdi><span class="bbadge">' + toAr(cnt) + '</span></button>';
+    const cnt = (b.count != null && b.id !== lib.active) ? b.count : ((isAdminRole()) ? b.customers.length : b.customers.filter(function (x) { return x.owner === window.AUTH.u; }).length);
+    return '<button class="btab' + (b.id === lib.active ? ' on' : '') + '" data-book="' + b.id + '"><bdi class="bname">' + esc(dispName_(b.name)) + '</bdi><span class="bbadge">' + toAr(cnt) + '</span></button>';
   }).join('');
   const a = state;
   const n = visCust().length;
-  bar.innerHTML = '<div class="btabs">' + tabs + '</div>' +
-    '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(a.name) + '</bdi> · ' + toAr(n) + (n === 1 ? ' عميل' : (n >= 3 && n <= 10 ? ' عملاء' : ' عميل')) + ' · اتحمّل ' + esc(toAr(fmtDate(a.at))) + '</div>' +
+  const picker = '<div class="bookpick"><label>الشيت المفتوح</label>' +
+    '<select id="bookSel" data-bookpick="1">' + lib.books.map(function (b) {
+      const own = (b.owner && isAdminRole()) ? (' · ' + String(b.owner)) : '';
+      const c0 = (b.count != null ? b.count : (b.customers || []).length);
+      return '<option value="' + b.id + '"' + (b.id === lib.active ? ' selected' : '') + '>' + esc(dispName_(b.name)) + own + ' (' + toAr(c0) + ')' + (b.upd ? '' : ' · مش على السيرفر') + '</option>';
+    }).join('') + '</select></div>';
+  const othersN = Math.max(0, lib.books.length - 1);
+  const srvLine = a.upd ? ('على السيرفر: ' + toAr(a.count != null ? a.count : n) + ' صف · آخر تعديل ' + esc(toAr(fmtDate(a.upd)))) : 'مش على السيرفر — ارفعه';
+  bar.innerHTML = picker + '<div class="btabs">' + tabs + '</div>' +
+    '<div class="bline2">بتشوف شيت «' + esc(dispName_(a.name)) + '»' + (othersN ? ' — عندك ' + toAr(othersN) + ' شيت تاني فوق' : '') + ' · ' + srvLine + '</div>' +
+    '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(dispName_(a.name)) + '</bdi> · ' + toAr(n) + (n === 1 ? ' عميل' : (n >= 3 && n <= 10 ? ' عملاء' : ' عميل')) + ' · اتحمّل ' + esc(toAr(fmtDate(a.at))) + '</div>' +
     (isAdminRole() ? '<button class="bdel" data-delbook="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg> امسح الشيت ده</button>' : '') + '</div>';
 }
-function setBusy(msg){
-  el('importReport').innerHTML = '<div class="busy"><span class="spin"></span><b>' + esc(msg) + '</b></div>';
+function bookSelCss_(){}
+function setBusy(msg, pct){
+  const has = (pct != null && !isNaN(pct));
+  const p = has ? Math.max(0, Math.min(100, Math.round(pct))) : 0;
+  el('importReport').innerHTML = '<div class="busy"><span class="spin"></span><b>' + esc(msg) + '</b>'
+    + (has ? '<div class="pbar"><i style="width:' + p + '%"></i></div><span class="pnum">' + toAr(p) + '٪</span>' : '')
+    + '</div>';
+}
+function maxN_(arr, base){
+  let m = (base == null ? 0 : base);
+  if (arr) for (let i = 0; i < arr.length; i++) { const v = arr[i] ? arr[i].length : 0; if (v > m) m = v; }
+  return m;
+}
+function importWarn(msg){
+  const box = el('importReport');
+  if (box) box.innerHTML = '<div class="warn" style="margin:12px 0 0">' + esc(msg) + '</div>';
+  toast(msg);
+}
+function srvErrAr_(e, r){
+  const m = String(e || '');
+  if (m === 'noregion') {
+    const parts = [];
+    const bl = (r && r.badRegions) || [];
+    if (bl.length) parts.push('مناطق مفيش يوزر ليها: ' + bl.map(function (x) { return x.region + ' (' + toAr(x.rows) + ' صف)'; }).join('، '));
+    if (r && r.noRegionRows) parts.push('صفوف من غير منطقة: ' + toAr(r.noRegionRows) + ' ومفيش يوزر من غير منطقة');
+    return 'الاستيراد اترفض ومفيش أي صف اتكتب — ' + parts.join(' · ') + '. حدّد منطقة لليوزرز أو ضيف يوزر من غير منطقة وجرّب تاني';
+  }
+  if (m === 'ambig') {
+    const sh = (r && r.sheets) || [];
+    return 'الرقم موجود في أكتر من شيت' + (sh.length ? ' (' + sh.join(' · ') + ')' : '') + ' — مش هكتب على صف تاني. افتح الشيت الصح وجرّب';
+  }
+  if (m === 'stale') return 'النسخة على السيرفر أحدث من اللي معاك — بجيب آخر نسخة، جرّب تاني بعد ما تخلص';
+  if (m === 'subexpired') return 'الاشتراك انتهى — تقدر تشوف بس، مفيش تعديل';
+  if (m === 'nophone') return 'الرقم مش صالح';
+  if (m === 'notfound') return 'الرقم مش موجود في الشيت';
+  if (/above the limit|number of cells/i.test(m)) return 'الشيت عدّى سعة التخزين على السيرفر — امسح شيت قديم أو قسّم الشيت';
+  if (/too large|payload|size/i.test(m)) return 'الملف كبير على الرفع — قسّمه وارفع جزء جزء';
+  if (/auth|notenant|sub/i.test(m)) return 'الجلسة انتهت — سجّل دخول تاني';
+  return m || 'مش معروف';
+}
+async function capInfo_(s){
+  try { const c = await api({ action: 'cap', t: s.t }); return (c && c.ok) ? c : null; } catch (e) { return null; }
+}
+function bookUpd_(user, name){
+  const nm = String(name || '').trim();
+  const b = (lib.books || []).find(function (x) { return String(x.name || '').trim() === nm && (!x.owner || uKey(x.owner) === uKey(user)); });
+  return b ? String(b.upd || '') : '';
+}
+async function pushChunks_(s, user, name, rows, onPct){
+  const CH = Math.max(2000, Math.min(20000, Math.ceil(rows.length / 8)));
+  let added = 0, dups = 0;
+  const baseUpd = bookUpd_(user, name);
+  for (let i = 0; i < rows.length; i += CH) {
+    const part = rows.slice(i, i + CH);
+    const r = await api({ action: 'push', t: s.t, user: user, name: name, rows: part, baseUpd: baseUpd });
+    if (!r || !r.ok) return { ok: false, err: (r && r.err) || '?', rows: added, dups: dups };
+    added += (r.rows || 0); dups += (r.dups || 0);
+    if (onPct) onPct(Math.round((i + part.length) / rows.length * 100));
+  }
+  return { ok: true, rows: added, dups: dups };
 }
 function friendlyReadError(err, name){
   const m = String((err && err.message) || err);
   if (/\.xls$/i.test(name)) return 'الملف ده .xls قديم. افتحه في إكسل واحفظه كـ .xlsx أو CSV وارفعه تاني.';
   if (/مش ملف إكسل|zip|end of central/i.test(m)) return 'الملف ده مش xlsx سليم (يمكن تالف أو اتغيّر امتداده). افتحه في إكسل واحفظه تاني كـ .xlsx أو CSV.';
-  if (/memory|allocation|Invalid string length|array buffer/i.test(m)) return 'الملف تقيل أوي على الموبايل. احفظ منه نسخة فيها الصفوف اللي فيها أرقام بس (من غير الصفوف الفاضية) أو CSV وارفعها.';
-  return 'مقدرتش أقرا الملف (' + m + '). جرّب تحفظه CSV من إكسل وترفعه تاني.';
+  if (/call stack|maximum call/i.test(m)) return 'الملف فيه صفوف أكتر من اللي المتصفح يقدر يقراها مرة واحدة. قسّمه نصين وارفع كل نص لوحده، أو امسح الصفوف اللي مش محتاجها وارفع الباقي.';
+  if (/memory|allocation|Invalid string length|array buffer/i.test(m)) return 'الملف تقيل أوي على الموبايل. احفظ منه نسخة فيها الصفوف اللي فيها أرقام بس (من غير الصفوف الفاضية) وارفعها.';
+  if (/\.(csv|txt|tsv)$/i.test(name)) return 'مقدرتش أقرا الملف. لو فيه أكتر من ١٠٠ ألف صف قسّمه لأجزاء وارفع كل جزء لوحده.';
+  return 'مقدرتش أقرا الملف (' + m + '). جرّب تحفظه .xlsx أو CSV من إكسل وترفعه تاني.';
 }
 
 const STATUS = {
@@ -1091,15 +1165,25 @@ function saveState(){
       } catch (e2) {}
     }
     store.ok = false;
+    const quota = /quota|QuotaExceeded|exceeded the quota/i.test(String((e && (e.name || e.message)) || e));
+    store.quota = quota;
     const w = document.getElementById('storageWarn');
-    if (w) w.hidden = false;
+    if (w) {
+      w.hidden = false;
+      w.textContent = quota
+        ? 'مساحة التخزين على الجهاز امتلت — الشيت ده أكبر من إنه يتحفظ محليًا. اللي اترفع للسيرفر محفوظ، بس أي تعديل جديد مش هيتحفظ لو قفلت الصفحة قبل ما يتزامن.'
+        : 'المتصفح مانع الحفظ المحلي (وضع خاص أو إعدادات الخصوصية)، فأي شغل هيتلغى أول ما تقفل الصفحة. افتح اللينك في نافذة عادية من كروم.';
+    }
   }
 }
 function uid(){ return 'c' + Math.random().toString(36).slice(2, 9); }
 
 /* ===== تنضيف الأرقام المصرية ===== */
 function normalizePhone(raw){
-  let s = String(raw == null ? '' : raw).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  let _raw = String(raw == null ? '' : raw);
+  if (/e\+/i.test(_raw)) { const _n = Number(_raw); if (isFinite(_n)) _raw = _n.toFixed(0); }
+  const _intl = /^\s*(\+|00)?\s*20/.test(_raw);
+  let s = _raw.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
                                           .replace(/[^\d+]/g, '');
   if (s.startsWith('+')) s = s.slice(1);
   s = s.replace(/\D/g, '');
@@ -1112,6 +1196,7 @@ function normalizePhone(raw){
   else if (!s) reason = 'فاضي';
   else if (/^(\d)\1{6,}$/.test(s)) reason = 'أرقام مكررة';
   else if (/^0(1[0125])/.test(s)) reason = 'ناقص أو زيادة رقم';
+  else if (_intl && /^1[0125]\d{7}$/.test(s)) reason = 'رقم دولي ناقص رقم';
   else if (s.length < 8) reason = 'أقصر من رقم';
   else if (s.length > 12) reason = 'أطول من رقم';
   else reason = 'مش رقم مصري';
@@ -1249,7 +1334,7 @@ function counts(){
 function renderChips(){
   const c = counts();
   const items = [['all', 'الكل', c.all]].concat(STATUS_ORDER.filter(s => s !== 'answered' || c.answered > 0 || ui.filter === 'answered').map(s => [s, STATUS[s].label, c[s] || 0]));
-  items.push(['bad', 'أرقام غلط', c.bad]);
+  items.push(['bad', 'أرقام مرفوضة', c.bad]);
   el('chips').innerHTML = items.map(([k, label, n]) =>
     '<button class="chip' + (ui.filter === k ? ' on' : '') + '" data-f="' + k + '">' + label +
     '<span class="n">' + n + '</span></button>'
@@ -1390,6 +1475,9 @@ function renderSheet(){
     '<div class="mic-hint">Phone Link بيفتح على الويندوز. الاتصال نفسه من الموبايل — المتصفح مبيتصلش لوحده.</div>' +
     '<div class="lbl">نتيجة المكالمة</div>' +
     '<div class="status-grid" id="statusGrid">' + statusBtns + '</div>' +
+    (((c.calls && c.calls.length) || (c.status && c.status !== 'new'))
+      ? '<button class="btn ghost" id="btnUndoCall" style="width:100%;margin:6px 0 10px;color:#b42318;border-color:#f0c8c2">مسح نتيجة المكالمة</button>'
+      : '') +
     '<div class="lbl">ملاحظة المكالمة</div>' +
     '<div class="noterow">' +
       '<textarea id="noteBox" placeholder="اكتب الملاحظة هنا (الكتابة أسرع). المايك اختياري.">' + esc(ui.sheetNote) + '</textarea>' +
@@ -1407,6 +1495,7 @@ function renderSheet(){
 
   el('btnClose').onclick = closeSheet;
   const bc = el('btnCancel'); if (bc) bc.onclick = closeSheet;
+  const bu = el('btnUndoCall'); if (bu) bu.onclick = function () { undoCall(c.id); };
   el('statusGrid').onclick = e => {
     const b = e.target.closest('button[data-s]'); if (!b) return;
     const noteEl = el('noteBox'), comEl = el('commentBox');
@@ -1493,6 +1582,10 @@ function debounceSave(){
   saveTimer = setTimeout(function () { saveTimer = null; saveState(); renderAll(); }, 350);
 }
 function recordCall(id, status, noteText){
+  if (subExpired()) {
+    toast('الاشتراك انتهى — مش هينفع أسجّل نتيجة مكالمة. النتيجة مش هتتحفظ ولا هتوصل للسيرفر. جدّد الاشتراك وارجع كمّل.');
+    return null;
+  }
   const c = getCustomer(id); if (!c) return null;
   const note = String(noteText == null ? (c.draftNote || '') : noteText).trim();
   c.calls.push({ t: nowIso(), result: status, note: note });
@@ -1505,7 +1598,38 @@ function recordCall(id, status, noteText){
   srvCall(c, status, note);
   return c;
 }
+function undoCall(id){
+  if (subExpired()) { toast('الاشتراك انتهى — مش هينفع أمسح نتيجة.'); return; }
+  const c = getCustomer(id); if (!c) return;
+  const n = (c.calls || []).length;
+  if (!n && (!c.status || c.status === 'new')) { toast('مفيش نتيجة متمسحة'); return; }
+  const last = n ? stMeta(c.calls[n - 1].result).label : stMeta(c.status).label;
+  if (!confirm('هتمسح نتيجة «' + last + '» ويرجع العميل «لم يتصل». سجل مكالمات العميل ده هيتمسح (' + n + ' مكالمة). متأكد؟')) return;
+  c.calls = [];
+  c.status = 'new';
+  c.draftNote = '';
+  saveState(); renderAll();
+  if (ui.sheetId === id) renderSheet();
+  toast('اتمسحت النتيجة — العميل رجع «لم يتصل»');
+  srvUncall(c);
+}
+function srvUncall(c){
+  if (subExpired()) return;
+  const s = getSession();
+  if (!s || !s.t || !c || !c.phone) return;
+  api({ action: 'uncall', t: s.t, phone: c.phone, sheet: (c.sheetName || ''), user: (c.owner || (s && s.u) || ''), ts: nowIso() })
+    .then(function (r) {
+      if (r && r.ok) return;
+      if (r && r.err === 'auth') { clearSession(); authScreen('login'); return; }
+      if (r && (r.err === 'ambig' || r.err === 'subexpired' || r.err === 'notfound')) { toast(srvErrAr_(r.err, r)); }
+    })
+    .catch(function () { toast('اتمسحت على الجهاز — مش اتزامنت مع السيرفر'); });
+}
 function saveCall(){
+  if (subExpired()) {
+    toast('الاشتراك انتهى — مش هينفع أسجّل نتيجة مكالمة. جدّد الاشتراك الأول.');
+    return;
+  }
   const c = getCustomer(ui.sheetId); if (!c) return;
   const noteEl = el('noteBox'), comEl = el('commentBox');
   const note = (noteEl ? noteEl.value : '').trim();
@@ -1548,6 +1672,17 @@ function decodeEntities(s){
   return String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
                   .replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, d) => String.fromCharCode(+d))
                   .replace(/&amp;/g, '&');
+}
+function looksGarbage_(text){
+  const s = String(text || '');
+  if (!s.trim()) return true;
+  let bad = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 9 || c === 10 || c === 13) continue;
+    if (c < 32 || (c >= 0x7f && c <= 0x9f) || c === 0xFFFD) bad++;
+  }
+  return bad >= 4 && bad > s.length * 0.05;
 }
 function decodeText(buf){
   let t = new TextDecoder('utf-8').decode(buf);
@@ -1732,6 +1867,68 @@ const NAME_HINT = /(اسم|عميل|الاسم|name|customer|client|contact)/i;
 
 const NAME_FIRST = /(person|customer|client|contact|عميل|الاسم|اسم)/i;
 const USER_HINT = /(user|username|user ?name|login|agent|owner|sales ?rep|cc ?name|يوزر|مستخدم|اسم المستخدم|المستخدم|موظف|مندوب|كول ?سنتر|الموظف)/i;
+const REGION_ORDER = [/المنطقة|منطقه|region|area|zone/i, /المحافظة|محافظه|governorate/i, /المدينة|مدينه|city/i, /الحي|district/i, /العنوان|address/i];
+function normRegion(v){
+  let s = String(v == null ? '' : v).toLowerCase().trim();
+  if (!s) return '';
+  s = s.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+  s = s.replace(/[\u064B-\u0652\u0640]/g, '');
+  s = s.replace(/[،\/|]/g, ',');
+  s = s.replace(/\s+/g, ' ').trim();
+  const parts = s.split(',').map(x => x.trim().replace(/^ال/, '').trim()).filter(x => x);
+  const seen = {}, out = [];
+  parts.forEach(p => { if (!seen[p]) { seen[p] = 1; out.push(p); } });
+  return out.join(',');
+}
+function regionParts(v){ const n = normRegion(v); return n ? n.split(',') : []; }
+function userRegion_(u){ const row = (window.SRV_USERS || []).find(function (x) { return uKey(x.u) === uKey(u); }); return row ? String(row.region || '') : ''; }
+function byRegionFlag_(c){
+  const rp = regionParts(c && c.region);
+  if (!rp.length || !c.owner) return false;
+  const ur = regionParts(userRegion_(c.owner));
+  if (!ur.length) return false;
+  return rp.some(function (r) { return ur.indexOf(r) >= 0; });
+}
+function planDistribution_(items, targets){
+  const regs = {};
+  (targets || []).forEach(function (u) { regs[uKey(u)] = regionParts(userRegion_(u)); });
+  const keys = Object.keys(regs);
+  const freeKeys = keys.filter(function (k) { return !regs[k].length; });
+  const per = {}, regionPer = {};
+  let byRegion = 0, equal = 0, noRegionRows = 0;
+  const badRegions = [], badMap = {};
+  const load = {}; keys.forEach(function (k) { load[k] = 0; });
+  (items || []).forEach(function (it) {
+    const rp = regionParts(it.region);
+    let bucket = [], isReg = false;
+    if (rp.length) {
+      bucket = keys.filter(function (k) { return rp.some(function (r) { return regs[k].indexOf(r) >= 0; }); });
+      isReg = bucket.length > 0;
+      if (!bucket.length) {
+        if (!freeKeys.length) {
+          const raw = String(it.region || '').trim() || '—';
+          if (!badMap[raw]) { badMap[raw] = 0; badRegions.push(raw); }
+          badMap[raw]++;
+          return;
+        }
+        bucket = freeKeys;
+      }
+    } else {
+      if (!freeKeys.length) { noRegionRows++; return; }
+      bucket = freeKeys;
+    }
+    if (!bucket.length) return;
+    let pick = bucket[0];
+    bucket.forEach(function (k) { if (load[k] < load[pick]) pick = k; });
+    load[pick]++;
+    per[pick] = (per[pick] || 0) + 1;
+    if (isReg) { byRegion++; const rl = String(it.region || '').trim() || '—'; regionPer[rl] = (regionPer[rl] || 0) + 1; } else equal++;
+  });
+  const badList = badRegions.map(function (x) { return { region: x, rows: badMap[x] }; });
+  return { per: per, regionPer: regionPer, byRegion: byRegion, equal: equal, noRegionRows: noRegionRows,
+    badRegions: badList, reject: !!(badList.length || noRegionRows),
+    freeUsers: freeKeys.length, regionUsers: keys.length - freeKeys.length };
+}
 function pickPhoneCol(headers, body){
   const cands = [];
   headers.forEach(function (x, i) { if (PHONE_HINT.test(String(x))) cands.push(i); });
@@ -1763,17 +1960,18 @@ function extractCustomers(rows){
   const body = headerRow ? rows.slice(1) : rows;
   if (headerRow) phoneCol = pickPhoneCol(first, body);
   if (phoneCol < 0) {
-    const width = Math.max.apply(null, body.map(r => r.length).concat([1]));
+    const width = maxN_(body, 1);
     let best = 0, bestScore = -1;
     for (let c = 0; c < width; c++) {
       let s = 0;
       body.forEach(r => { const n = normalizePhone(r[c]); if (n.valid) s += 2; else if ((r[c] || '').replace(/\D/g, '').length >= 7) s += 1; });
       if (s > bestScore) { bestScore = s; best = c; }
     }
+    if (bestScore <= 0) return { items: [], meta: null, noPhone: true };
     phoneCol = best;
   }
   if (nameCol < 0) {
-    const width = Math.max.apply(null, body.map(r => r.length).concat([1]));
+    const width = maxN_(body, 1);
     let best = -1, bestScore = 0;
     for (let c = 0; c < width; c++) {
       if (c === phoneCol) continue;
@@ -1783,13 +1981,23 @@ function extractCustomers(rows){
     }
     nameCol = best;
   }
+  /* عمود المنطقة: بالأولوية (المنطقة ← المحافظة ← المدينة ← الحي ← العنوان) */
+  let regionCol = -1;
+  if (headerRow) {
+    for (let oi = 0; oi < REGION_ORDER.length && regionCol < 0; oi++) {
+      for (let c = 0; c < headerRow.length; c++) {
+        if (c === phoneCol || c === nameCol) continue;
+        if (REGION_ORDER[oi].test(String(headerRow[c] || ''))) { regionCol = c; break; }
+      }
+    }
+  }
   /* عمود اليوزر: بالعنوان، وبعدين بمطابقة الأسماء المعروفة */
   if (headerRow) {
     const uh = headerRow.findIndex(function (x, i) { return i !== phoneCol && i !== nameCol && USER_HINT.test(String(x)); });
     if (uh >= 0) userCol = uh;
   }
   if (userCol < 0) {
-    const width = Math.max.apply(null, body.map(r => r.length).concat([1]));
+    const width = maxN_(body, 1);
     let best = -1, bestScore = 0;
     for (let c = 0; c < width; c++) {
       if (c === phoneCol) continue;
@@ -1802,10 +2010,12 @@ function extractCustomers(rows){
   const items = body.map(r => ({
     name: String((nameCol >= 0 ? r[nameCol] : '') || '').trim(),
     raw: String(r[phoneCol] == null ? '' : r[phoneCol]).trim(),
+    region: regionCol >= 0 ? String(r[regionCol] == null ? '' : r[regionCol]).trim() : '',
     owner: userCol >= 0 ? String(r[userCol] == null ? '' : r[userCol]).trim() : ''
   })).filter(x => x.raw !== '');
-  const width = Math.max.apply(null, [1, headerRow ? headerRow.length : 0].concat(body.map(r => r.length)));
+  const width = Math.max(1, headerRow ? headerRow.length : 0, maxN_(body, 0));
   const meta = {
+    regionHeader: (headerRow && regionCol >= 0) ? String(headerRow[regionCol] || '') : '',
     headers: headerRow ? Array.from({ length: width }, function (_, i) { return String(headerRow[i] == null ? '' : headerRow[i]); }) : null,
     rows: body.map(function (r) {
       const a = [];
@@ -1823,6 +2033,11 @@ function extractCustomers(rows){
 
 function defOwner_( ){ try{ if(isAdminRole()) return ''; return uKey((window.AUTH && window.AUTH.u) || ''); }catch(e){ return ''; } }
 function importItems(items, meta){
+  if (!distTargets_().length) {
+    toast('مفيش يوزر مختار — مفيش حاجة اتسجلت. اختار اليوزر الأول وبعدين ارفع');
+    return { added: 0, dup: 0, bad: 0, badList: [], blocked: true };
+  }
+  const snapCust = state.customers.slice(), snapSheet = state.sheet;
   if (meta) state.sheet = meta;
   const existing = new Set(state.customers.map(c => c.phone).filter(Boolean));
   const seen = new Set();
@@ -1851,7 +2066,11 @@ function importItems(items, meta){
   });
   saveState();
   renderAll();
-  pushUploadRows(items, meta);
+  pushUploadRows(items, meta, function () {
+    state.customers = snapCust; state.sheet = snapSheet;
+    saveState(); renderAll();
+    try { showView('import'); } catch (e) {}
+  });
   return { added: added, dup: dup, bad: bad, badList: badList };
 }
 function renderReport(rep){
@@ -1864,7 +2083,7 @@ function renderReport(rep){
     '<div class="report">' +
       '<div><b>' + rep.added + '</b><span>أرقام صح اتضافت</span></div>' +
       '<div><b>' + rep.dup + '</b><span>مكرر</span></div>' +
-      '<div><b>' + rep.bad + '</b><span>رقم غلط</span></div>' +
+      '<div><b>' + rep.bad + '</b><span>أرقام مرفوضة</span></div>' +
     '</div>' +
     (rep.bad ? '<div class="about" style="margin-top:10px">الأرقام الغلط مش هتتشال — بتظهر في القايمة بعلامة حمرا عشان تعرفها.</div>' : '') +
     badHtml;
@@ -1874,6 +2093,7 @@ function renderReport(rep){
 /* ===== التحليل ===== */
 function renderStats(){
   const all = visCust();
+  const _byReg = all.filter(byRegionFlag_).length;
   updateExportNote();
   const totalCalls = all.reduce((a, c) => a + c.calls.length, 0);
   const answeredCalls = all.reduce((a, c) => a + c.calls.filter(x => ANSWERED_SET.indexOf(x.result) >= 0).length, 0);
@@ -1896,7 +2116,9 @@ function renderStats(){
     ['', alreadysub, 'مشترك بالفعل'],
     ['teal', subscribed, 'تم الاشتراك'],
     ['', oldAns, 'رد (قديم)'],
-    ['red', bad, 'أرقام غلط']
+    ['red', bad, 'أرقام مرفوضة'],
+    ['teal', _byReg, 'اتوزّع بالمنطقة'],
+    ['', Math.max(0, all.filter(c => c.valid).length - _byReg), 'اتوزّع بالتساوي']
   ];
   el('statCards').innerHTML = cards.map(([cls, v, l]) =>
     '<div class="stat ' + cls + '"><b>' + v + '</b><span>' + l + '</span></div>'
@@ -1961,7 +2183,7 @@ function exportCsv(){
   state.customers.forEach(function (c) { if (c.phone && !byPhone[c.phone]) byPhone[c.phone] = c; });
   let headers, rows;
   if (sh && sh.rows && sh.rows.length) {
-    const width = sh.width || Math.max.apply(null, [1].concat(sh.rows.map(function (r) { return r.length; })));
+    const width = sh.width || maxN_(sh.rows, 1);
     headers = sh.headers ? sh.headers.slice(0, width) : [];
     for (let i = headers.length; i < width; i++) headers.push('عمود ' + (i + 1));
     rows = sh.rows.map(function (r) { const a = r.slice(0, width); while (a.length < width) a.push(''); return a; });
@@ -2104,7 +2326,7 @@ function detectGridColumns(grid) {
   let phoneCol = hasHeader ? pickPhoneCol(first, body) : -1;
   let nameCol = hasHeader ? pickNameCol(first) : -1;
   if (phoneCol < 0) {
-    const width = Math.max.apply(null, [1].concat(body.map(function (r) { return r.length; })));
+    const width = maxN_(body, 1);
     let best = 0, bestScore = -1;
     for (let c = 0; c < width; c++) {
       let sc = 0;
@@ -2114,7 +2336,7 @@ function detectGridColumns(grid) {
     phoneCol = best;
   }
   if (nameCol < 0) {
-    const width = Math.max.apply(null, [1].concat(body.map(function (r) { return r.length; })));
+    const width = maxN_(body, 1);
     let best = -1, bestScore = 0;
     for (let c = 0; c < width; c++) {
       if (c === phoneCol) continue;
@@ -2420,6 +2642,7 @@ function bind(){
     }
     const bk = e.target.closest('[data-book]');
     if (bk) { switchBook(bk.dataset.book); return; }
+    if (e.target.closest('[data-bookpick]')) { switchBook(e.target.value); return; }
     if (e.target.closest('[data-delbook]')) { if (lib.active) deleteBook(lib.active); return; }
     const qr = e.target.closest('[data-qrec]');
     if (qr) { recordCall(qr.dataset.id, qr.dataset.qrec); return; }
@@ -2434,6 +2657,10 @@ function bind(){
     const f = e.target.files[0]; if (!f) return;
     let rb = null, done = false;
     try {
+      if (isAdminRole() && !(el('distOn') && el('distOn').checked) && !(el('uploadUser') && el('uploadUser').value)) {
+        el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">مفيش يوزر مختار — مفيش حاجة اتسجلت. اختار اليوزر اللي الشيت هيتبعت له، وبعدين ارفع الملف.</div>';
+        e.target.value = ''; return;
+      }
       if (f.size > 120 * 1024 * 1024) { el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">الملف كبير أوي (' + Math.round(f.size / 1048576) + ' ميجا). احفظ نسخة أخف فيها الصفوف اللي فيها أرقام بس وارفعها.</div>'; e.target.value = ''; return; }
       setBusy('بقرا الملف... ممكن ياخد كام ثانية لو الملف كبير');
       await new Promise(function (r) { setTimeout(r, 80); });
@@ -2445,8 +2672,11 @@ function bind(){
       const target = await chooseTarget(f.name.replace(/\.(xlsx|csv|txt|tsv)$/i, ''), _repSkip);
       if (!target) { el('importReport').innerHTML = ''; e.target.value = ''; return; }
       if (!isXlsx) {
-        const res = extractCustomers(parseDelimited(decodeText(buf)));
-        if (!res.items.length) { toast('مفيش أرقام في الملف'); return; }
+        const _txt = decodeText(buf);
+        if (looksGarbage_(_txt)) { importWarn('الملف مش مفهوم — ده مش ملف أرقام. ارفع ملف Excel أو CSV فيه عمود أرقام موبايل.'); e.target.value = ''; return; }
+        const res = extractCustomers(parseDelimited(_txt));
+        if (res.noPhone) { importWarn('مفيش عمود أرقام في الملف — لازم يكون فيه عمود فيه أرقام الموبايل (زي 01012345678).'); e.target.value = ''; return; }
+        if (!res.items.length) { importWarn('مفيش أرقام في الملف'); e.target.value = ''; return; }
         rb = applyTarget(target);
         renderReport(importItems(res.items, res.meta));
         ui.filter = 'new'; renderChips(); showView('list'); done = true;
@@ -2458,6 +2688,7 @@ function bind(){
       let bestMeta = null, bestRows = -1, first = true, usedSheets = 0;
       for (const sh of sheets) {
         const res = extractCustomers(sh.rows);
+        if (res.noPhone) continue;
         if (!res.items.length) continue;
         const validCount = res.items.filter(function (it) { return normalizePhone(it.raw).valid; }).length;
         const isFirst = first;
@@ -2469,7 +2700,7 @@ function bind(){
         rep.badList.forEach(function (b) { if (total.badList.length < 40) total.badList.push(b); });
         if (res.meta.rows.length > bestRows) { bestRows = res.meta.rows.length; bestMeta = res.meta; }
       }
-      if (!usedSheets) { if (rb) rb(); el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">مفيش أرقام تليفونات في الملف. اتأكد إن فيه عمود أرقام (موبايل / تليفون) وفيه صفوف بيانات.</div>'; e.target.value = ''; return; }
+      if (!usedSheets) { if (rb) rb(); el('importReport').innerHTML = '<div class="warn" style="margin:12px 0 0">مفيش عمود أرقام في الملف — لازم يكون فيه عمود فيه أرقام الموبايل (زي 01012345678) وفيه صفوف بيانات.</div>'; e.target.value = ''; return; }
       if (bestMeta) {
         origBuf = new Uint8Array(buf);
         bestMeta.hasOrig = await idbPut('orig:' + state.id, origBuf);
@@ -2495,6 +2726,7 @@ function bind(){
     if (!text) { toast('الصق أرقام الأول'); return; }
     const rows = parseDelimited(text);
     const res = extractCustomers(rows);
+    if (res.noPhone) { importWarn('مفيش أرقام في النص — لازم يكون فيه أرقام موبايل زي 01012345678.'); return; }
     if (!res.items.length) { toast('مفيش أرقام في النص'); return; }
     if (!distTargets_().length) { toast(isAdminRole() ? 'اختار اليوزر الأول عشان الشيت يوصل له' : 'مش عارف أرفع الشيت — اقفل وافتح تاني'); return; }
     applyTarget({ mode: 'new', name: uniqueName('أرقام ملصوقة ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })) });
@@ -2672,9 +2904,16 @@ async function addPay(){
 }
 async function api(o){
   let r;
+  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const tmo = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 120000) : null;
   try {
-    r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o) });
-  } catch (e) { throw new Error('الشبكة قطعت قبل ما السيرفر يرد — جرّب تاني'); }
+    r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o), signal: ctl ? ctl.signal : undefined });
+  } catch (e) {
+    if (tmo) clearTimeout(tmo);
+    if (e && e.name === 'AbortError') throw new Error('السيرفر اتأخر أكتر من دقيقتين — جرّب تاني');
+    throw new Error('الشبكة قطعت قبل ما السيرفر يرد — جرّب تاني');
+  }
+  if (tmo) clearTimeout(tmo);
   if (!r.ok) throw new Error('السيرفر رد ' + r.status);
   let j;
   try { j = await r.json(); } catch (e) { throw new Error('السيرفر رد بصفحة مش مفهومة — جرّب تاني'); }
@@ -2977,7 +3216,7 @@ function hydrate(r){
   USERS.users = {};
   window.SRV_USERS.forEach(function (u) { USERS.users[uKey(u.u)] = { u: u.u, role: u.role }; });
   if (!USERS.users[AUTH.u]) USERS.users[AUTH.u] = { u: AUTH.name || AUTH.u, role: AUTH.role };
-  if (!(r.rows || []).length) {
+  if (!(r.rows || []).length && !((r.sheetsMeta || []).length)) {
     saveState(); renderAll();
     if (ui.view === 'team') renderTeam();
     refreshUploadUsers();
@@ -3004,7 +3243,7 @@ function hydrate(r){
         id: prev ? prev.id : uid(), name: row.name || '', raw: row.raw || row.phone, phone: ph.phone || fixPhone_(row.phone),
         valid: ph.valid, reason: ph.reason, status: normStatus_(row.status) || 'new',
         calls: (row.calls || []).map(function (x) { return (x && x.result) ? Object.assign({}, x, { result: normStatus_(x.result) }) : x; }),
-        comment: row.comment || '', _srvComment: row.comment || '',
+        comment: row.comment || '', _srvComment: row.comment || '', region: row.region || '',
         owner: uKey(row.user), ownerName: row.user || '', sheetName: row.sheet || ''
       };
     });
@@ -3019,17 +3258,35 @@ function hydrate(r){
   if (!activeKey) activeKey = order[0];
   /* مكتبة الشيتات بقت من السيرفر: كتاب لكل (يوزر + شيت) بعدد صفوفه الحقيقي */
   const prevBooks = (lib.books || []).slice();
-  lib.books = order.map(function (k) {
+  const srvMeta = (r.sheetsMeta && r.sheetsMeta.length) ? r.sheetsMeta : null;
+  if (srvMeta) {
+    let am = null;
+    if (curName) am = srvMeta.find(function (m) { return String(m.sheet) === curName && (!isAdminRole() || !curOwner || uKey(m.user) === curOwner); });
+    if (!am) am = srvMeta.find(function (m) { return uKey(m.user) === meKey; });
+    if (!am) am = srvMeta[0];
+    lib.books = srvMeta.map(function (m) {
+      const pb = prevBooks.find(function (b) { return b && String(b.name) === String(m.sheet) && (uKey(b.owner || '') === uKey(m.user) || !b.owner); });
+      const isActive = (m === am);
+      return { v: 1, id: (pb && pb.id) || uid(), name: String(m.sheet || 'الشيت'), owner: uKey(m.user), ownerName: m.user || '',
+        at: nowIso(), customers: isActive ? buildCust(rowsAll.filter(function (r) { return uKey(r.user) === uKey(m.user) && String(r.sheet || '') === String(m.sheet || ''); })) : ((pb && pb.customers) || []), count: Number(m.count || 0), upd: String(m.upd || ''),
+        sheet: (pb && pb.sheet) || null, createdAt: (pb && pb.createdAt) || nowIso() };
+    });
+    const ab = lib.books[srvMeta.indexOf(am)] || lib.books[0] || emptyBook();
+    lib.active = ab.id; state = ab; state.name = ab.name;
+  }
+  if (!srvMeta) lib.books = order.map(function (k) {
     const g = groups[k];
     const pb = prevBooks.find(function (b) { return b && String(b.name) === g.sheet && (uKey(b.owner || '') === g.user || !b.owner); });
     return { v: 1, id: (pb && pb.id) || uid(), name: g.sheet || 'الشيت', owner: g.user, ownerName: g.userLabel,
       at: nowIso(), customers: buildCust(g.rows), sheet: (pb && pb.sheet) || null,
       createdAt: (pb && pb.createdAt) || nowIso() };
   });
-  const activeBook = lib.books[order.indexOf(activeKey)] || lib.books[0] || emptyBook();
-  lib.active = activeBook.id;
-  state = activeBook;
-  state.name = activeBook.name;
+  if (!srvMeta) {
+    const activeBook = lib.books[order.indexOf(activeKey)] || lib.books[0] || emptyBook();
+    lib.active = activeBook.id;
+    state = activeBook;
+    state.name = activeBook.name;
+  }
   const out = state.customers;
   if (!state.sheet || !state.sheet.headers || !state.sheet.headers.length) {
     if (out.length) {
@@ -3056,8 +3313,12 @@ function srvCall(c, status, note){
   if (subExpired()) return;
   const s = getSession();
   if (!s || !s.t || !c || !c.phone) return;
-  api({ action: 'call', t: s.t, phone: c.phone, sheet: (c.sheetName || ''), result: status || '', note: note || '', ts: nowIso(), comment: (c.comment || '') })
-    .then(function (r) { if (r && r.ok) { c._srvComment = c.comment || ''; } else if (r && r.err === 'auth') { clearSession(); authScreen('login'); } })
+  api({ action: 'call', t: s.t, phone: c.phone, sheet: (c.sheetName || ''), user: (c.owner || (s && s.u) || ''), result: status || '', note: note || '', ts: nowIso(), comment: (c.comment || '') })
+    .then(function (r) {
+      if (r && r.ok) { c._srvComment = c.comment || ''; return; }
+      if (r && r.err === 'auth') { clearSession(); authScreen('login'); return; }
+      if (r && (r.err === 'ambig' || r.err === 'subexpired' || r.err === 'notfound')) { toast(srvErrAr_(r.err, r)); }
+    })
     .catch(function () { toast('النتيجة اتحفظت على الجهاز — مش اتزامنت مع السيرفر'); });
 }
 function distTargets_(){
@@ -3080,8 +3341,9 @@ function splitEven_(arr, n){
   }
   return out;
 }
+function dispName_(n){ return String(n == null ? '' : n).replace(/^[0-9]+\s*-\s*/, '').trim(); }
 function bookName_(meta){ return String((state && state.name) || (state && state.sheet && state.sheet.name) || (meta && meta.name) || '').trim(); }
-async function pushUploadRows(items, meta){
+async function pushUploadRows(items, meta, rollback){
   if (subBlock()) return;
   const targets = distTargets_();
   if (!targets.length) {
@@ -3092,10 +3354,25 @@ async function pushUploadRows(items, meta){
   const s = getSession(); if (!s || !s.t) return;
   const mapRow = function (it) {
     const n = normalizePhone(it.raw);
-    return { name: it.name || '', phone: n.valid ? n.phone : String(it.raw || ''), raw: it.raw || '' };
+    return { name: it.name || '', phone: n.valid ? n.phone : String(it.raw || ''), raw: it.raw || '', region: String(it.region || '') };
   };
   const repOn = !!(el('repOn') && el('repOn').checked && isAdminRole());
   const allRows = items.map(mapRow);
+  /* ٣٧: فحص السقف قبل الرفع */
+  try {
+    const cap = await capInfo_(s);
+    if (cap && cap.freeRows != null) {
+      let free = Number(cap.freeRows) || 0;
+      if (repOn && targets.length === 1) {
+        const own = (state.customers || []).filter(function (c) { return c.owner === uKey(targets[0]); }).length;
+        free += own;
+      }
+      if (allRows.length > free) {
+        importWarn('الشيت ده هيعدّي سعة التخزين — عندك مساحة لـ' + toAr(Math.max(0, free)) + ' صف زيادة بس، والملف فيه ' + toAr(allRows.length) + ' صف. قسّمه لأجزاء وارفع كل جزء لوحده.');
+        return;
+      }
+    }
+  } catch (e) {}
   try {
     if (repOn) {
       if (targets.length !== 1) { toast('«امسح كل صفوف اليوزر» بيتم ليوزر واحد بس — اختار يوزر واحد أو اقفل الخيار'); return; }
@@ -3109,31 +3386,81 @@ async function pushUploadRows(items, meta){
         : ('الصفوف اللي ظاهرة دلوقتي على الجهاز: ' + toAr(have));
       const q = 'هيتمسح كل صفوف «' + u + '» — ' + cntTxt + '، وهيرجع يترفع ' + toAr(allRows.length) + ' صف مكانهم.\n\nمفيش رجوع بعد التأكيد. متأكد؟';
       if (!window.confirm(q)) return;
-      const rr = await api({ action: 'replace', t: s.t, user: u, name: nm, rows: allRows });
-      if (!rr || !rr.ok) { toast('الاستبدال فشل (' + ((rr && rr.err) || '?') + ')'); return; }
+      const rr = await api({ action: 'replace', t: s.t, user: u, name: nm, sheet: (bookName_(meta) || nm), rows: allRows, baseUpd: bookUpd_(u, bookName_(meta) || nm) });
+      if (!rr || !rr.ok) {
+        const msg = srvErrAr_((rr && rr.err) || '?', rr);
+        toast('الاستبدال فشل — ' + msg);
+        if (rr && rr.err === 'stale') await syncPull();
+        return;
+      }
       toast('اتمسح ' + toAr(rr.removed) + ' صف واترفع ' + toAr(rr.added) + ' على ' + u);
       await syncPull();
       return;
     }
     if (targets.length === 1) {
-      const r = await api({ action: 'push', t: s.t, user: targets[0], name: bookName_(meta) || targets[0], rows: allRows });
-      if (!r.ok) { toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل (' + (r.err || '?') + ')'); return; }
-      toast('اترفع ' + toAr(r.rows) + ' صف على حساب ' + targets[0] + (r.dups ? ' — مكرر ' + toAr(r.dups) : ''));
+      setBusy('برفع للسيرفر... ' + toAr(allRows.length) + ' صف', 0);
+      const r = await pushChunks_(s, targets[0], bookName_(meta) || targets[0], allRows, function (p) { setBusy('برفع للسيرفر... ' + toAr(allRows.length) + ' صف', p); });
+      if (!r.ok) {
+        toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل: ' + srvErrAr_(r.err));
+        if (r.err === 'stale') await syncPull();
+        return;
+      }
+      toast('اترفع ' + toAr(r.rows) + ' صف على حساب ' + targets[0] + (r.dups ? ' — و' + toAr(r.dups) + ' رقم مكرر اتشال (كان موجود قبل كده)' : ''));
       await syncPull();
       return;
     }
     const mode = (el('distMode') && el('distMode').value) || 'split';
     if (mode === 'split') {
+      const plan = planDistribution_(items, targets);
+      const regLines = Object.keys(plan.regionPer).map(function (rg) {
+        return '· ' + rg + ': ' + toAr(plan.regionPer[rg]) + ' عميل';
+      }).join('<br>');
+      const perLines = Object.keys(plan.per).map(function (k) {
+        return '· ' + k + ': ' + toAr(plan.per[k]) + ' عميل';
+      }).join('<br>');
+      const repBox = el('importReport');
+      if (plan.reject) {
+        const badTxt = (plan.badRegions || []).map(function (x) { return '· ' + esc(x.region) + ': ' + toAr(x.rows) + ' صف'; }).join('<br>');
+        if (repBox) repBox.innerHTML = '<div class="busy" style="display:block;border-color:#c0392b"><b style="color:#c0392b">الاستيراد هيترفض — مفيش أي صف هيتكتب</b>' +
+          '<div style="margin-top:8px;line-height:1.9">' +
+          (badTxt ? '<div><b>مناطق مفيش يوزر ليها:</b><div class="hint">' + badTxt + '</div></div>' : '') +
+          (plan.noRegionRows ? '<div><b>صفوف من غير منطقة: ' + toAr(plan.noRegionRows) + '</b><div class="hint">ومفيش يوزر من غير منطقة ياخدهم</div></div>' : '') +
+          '<div class="hint" style="margin-top:6px">حدّد المنطقة لليوزرز من «الإعدادات»، أو ضيف يوزر من غير منطقة، وبعدها ارفع تاني.</div>' +
+          '</div></div>';
+        toast('الاستيراد هيترفض — شوف التفاصيل في التقرير');
+        if (typeof rollback === 'function') rollback();
+        return;
+      }
+      if (repBox) repBox.innerHTML = '<div class="busy" style="display:block"><b>هيتوزّع إزاي؟</b>' +
+        '<div style="margin-top:8px;line-height:1.9">' +
+        (plan.byRegion ? '<div><b>بالمنطقة: ' + toAr(plan.byRegion) + '</b>' + (regLines ? '<div class="hint">' + regLines + '</div>' : '') + '</div>' : '') +
+        '<div><b>بالتساوي: ' + toAr(plan.equal) + '</b>' + (plan.regionUsers && !plan.freeUsers ? '<div class="hint">مفيش يوزر من غير منطقة — اللي من غير منطقة اتقسم على الكل</div>' : '') + '</div>' +
+        (meta && !meta.regionHeader ? '<div class="hint" style="margin-top:6px">مفيش عمود منطقة في الشيت ده — التوزيع بالتساوي</div>' : '') +
+        '<div class="hint" style="margin-top:6px">على اليوزرز:<div>' + perLines + '</div></div>' +
+        '</div></div>';
+      setBusy('بوزّع ' + toAr(allRows.length) + ' صف على ' + toAr(targets.length) + ' يوزر...');
       const r = await api({ action: 'distribute', t: s.t, users: targets, name: bookName_(meta) || '', rows: allRows });
-      if (!r || !r.ok) { toast('التوزيع فشل (' + ((r && r.err) || '?') + ')'); return; }
-      toast('اتوزّع ' + toAr(r.added) + ' رقم على ' + toAr(r.users) + ' يوزر' + (r.dups ? ' — مكرر ' + toAr(r.dups) : ''));
+      if (!r || !r.ok) {
+        const msg = srvErrAr_((r && r.err) || '?', r);
+        if (repBox) repBox.innerHTML = '<div class="busy" style="display:block;border-color:#c0392b"><b style="color:#c0392b">التوزيع اترفض</b><div style="margin-top:8px;line-height:1.9">' + esc(msg) + '</div></div>';
+        toast(msg);
+        if (typeof rollback === 'function') rollback();
+        return;
+      }
+      const actualPer = Object.keys(r.per || {}).map(function (k) { return k + ': ' + toAr(r.per[k]); }).join(' · ');
+      toast('اتوزّع ' + toAr(r.added) + ' رقم — بالمنطقة ' + toAr(r.byRegion || 0) + ' وبالتساوي ' + toAr(r.equal || 0) + (r.dups ? ' — مكرر ' + toAr(r.dups) : ''));
+      if (repBox) repBox.innerHTML = '<div class="report" style="display:block"><div><b>' + toAr(r.added) + '</b><span>اتوزّعوا</span></div>' +
+        '<div><b>' + toAr(r.byRegion || 0) + '</b><span>بالمنطقة</span></div>' +
+        '<div><b>' + toAr(r.equal || 0) + '</b><span>بالتساوي</span></div></div>' +
+        (actualPer ? '<div class="hint" style="margin-top:8px">' + esc(actualPer) + '</div>' : '');
       await syncPull();
       return;
     }
     let okN = 0, failN = 0, total = 0;
     for (let i = 0; i < targets.length; i++) {
-      const r = await api({ action: 'push', t: s.t, user: targets[i], name: bookName_(meta) || targets[i], rows: allRows });
-      if (r && r.ok) { okN++; total += allRows.length; } else failN++;
+      setBusy('برفع لـ ' + toAr(targets.length) + ' يوزر... (' + toAr(i + 1) + '/' + toAr(targets.length) + ')', Math.round(i / targets.length * 100));
+      const r = await pushChunks_(s, targets[i], bookName_(meta) || targets[i], allRows, null);
+      if (r && r.ok) { okN++; total += r.rows || 0; } else failN++;
     }
     toast('اتوزّع ' + toAr(total) + ' رقم على ' + toAr(okN) + ' يوزر' + (failN ? ' — فشل ' + toAr(failN) : ''));
     await syncPull();
@@ -3254,7 +3581,8 @@ function refreshUploadUsers(){
   const sel = el('uploadUser');
   if (!sel) return;
   const list = window.SRV_USERS.slice();
-  const cur = sel.value;
+  const cur = sel.value || window.__upUser || '';
+  if (!sel.__boundUser) { sel.__boundUser = true; sel.addEventListener('change', function () { window.__upUser = sel.value; }); }
   sel.innerHTML = '<option value="">— اختار اليوزر —</option>' + list.map(function (u) {
     return '<option value="' + esc(u.u) + '">' + esc(u.u) + (u.role === 'admin' ? ' · أدمن' : '') + (u.claimed ? '' : ' (لسه مادخلش)') + '</option>';
   }).join('');
@@ -3334,7 +3662,8 @@ function renderTeam(){
     const mine = all.filter(function (c) { return c.owner === k; });
     const cl = mine.reduce(function (a, c) { return a + (c.calls || []).length; }, 0);
     const isAdmin = u.role === 'admin';
-    return '<div class="urow"><div class="umain"><b>' + esc(u.name || u.u) + (isAdmin ? ' · أدمن' : '') + '</b><span>' + esc(u.u) + ' · ' + mine.length + ' عميل · ' + cl + ' مكالمة · ' + (u.claimed ? 'باسورد متسجل' : 'لسه مادخلش') + '</span></div>' +
+    return '<div class="urow"><div class="umain"><b>' + esc(u.name || u.u) + (isAdmin ? ' · أدمن' : '') + '</b><span>' + esc(u.u) + ' · ' + (u.region ? ('المنطقة: ' + esc(u.region) + ' · ') : 'من غير منطقة · ') + mine.length + ' عميل · ' + cl + ' مكالمة · ' + (u.claimed ? 'باسورد متسجل' : 'لسه مادخلش') + '</span></div>' +
+      '<button class="btn ghost sm" data-region="' + esc(u.u) + '">المنطقة</button>' +
       '<button class="btn ghost sm" data-rename="' + esc(u.u) + '">تعديل الاسم</button>' +
       '<button class="btn ghost sm" data-exportuser="' + esc(u.u) + '">نزّل شيته</button>' +
       '<button class="btn ghost sm" data-roleuser="' + esc(u.u) + '">' + (isAdmin ? 'خليه يوزر' : 'خليه أدمن') + '</button>' +
@@ -3344,6 +3673,7 @@ function renderTeam(){
   const orphans = all.filter(function (c) { return !c.owner; }).length;
   renderCompare();
   el('teamUsers').innerHTML = (rows || '<div class="empty" style="padding:16px 0">مفيش يوزرز لسه — ضيف يوزر من تحت.</div>') +
+    '<div class="hint" style="margin:10px 0 4px">المنطقة بتحدد مين ياخد عميل الشيت. تغيير منطقة يوزر بيسري على الاستيراد الجاي بس — العملاء اللي اتوزّعوا قبل كده بيفضلوا على مالكهم الحالي.</div>' +
     (orphans ? '<div class="urow"><div class="umain"><b>بدون يوزر</b><span>' + orphans + ' عميل مش متسجل باسم حد</span></div></div>' : '');
   refreshUploadUsers();
 }
@@ -3431,6 +3761,7 @@ async function addUserClick(){
   } catch (e) { showErr('مفيش نت — جرّب تاني.'); }
 }
 async function renameUser(name){
+  if (subBlock()) return;
   const u = (window.SRV_USERS || []).filter(function (x) { return uKey(x.u) === uKey(name); })[0];
   const cur = (u && u.name) ? u.name : '';
   const v = prompt('اسم الشخص لـ «' + name + '» (هيظهر في «أهلاً …»)', cur);
@@ -3446,6 +3777,7 @@ async function renameUser(name){
   } catch (e) { toast('مفيش نت'); }
 }
 async function resetPwClick(name){
+  if (subBlock()) return;
   if (!confirm('إعادة تعيين باسورد «' + name + '»؟ بياناته وشيته وتاريخه بتفضل زي ما هي. أول ما يدخل هيكتب باسورد جديد بنفسه — انت مش هتشوفه.')) return;
   const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
   try {
@@ -3456,6 +3788,7 @@ async function resetPwClick(name){
   } catch (e) { toast('مفيش نت'); }
 }
 async function toggleRole(name){
+  if (subBlock()) return;
   const u = window.SRV_USERS.filter(function (x) { return uKey(x.u) === uKey(name); })[0];
   if (!u) return;
   const to = u.role === 'admin' ? 'user' : 'admin';
@@ -3469,6 +3802,7 @@ async function toggleRole(name){
   } catch (e) { toast('مفيش نت'); }
 }
 async function delUserClick(name){
+  if (subBlock()) return;
   const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
   const u = (window.SRV_USERS || []).filter(function (x) { return uKey(x.u) === uKey(name); })[0] || {};
   const isAdm = u.role === 'admin';
@@ -3513,13 +3847,33 @@ function bindAdminExtras(){
     const x = e.target.closest('[data-exportuser]');
     if (x) { e.preventDefault(); exportCombined(x.dataset.exportuser); return; }
     const rn = e.target.closest('[data-rename]');
-    if (rn) { e.preventDefault(); renameUser(rn.dataset.rename); }
+    if (rn) { e.preventDefault(); renameUser(rn.dataset.rename); return; }
+    const rg = e.target.closest('[data-region]');
+    if (rg) { e.preventDefault(); setRegionFor(rg.dataset.region); }
   });
   refreshUploadUsers();
 }
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.id === 'bookSel') { switchBook(e.target.value); }
+});
+
+async function setRegionFor(u){
+  if (subBlock()) return;
+  const cur = userRegion_(u);
+  const v = window.prompt('منطقة «' + u + '» — اكتب منطقة واحدة أو أكتر بفاصلة (مثال: المنصورة، طنطا).\nلو سيبتها فاضية، الشغل اللي من غير منطقة هيتقسم عليها.', cur || '');
+  if (v === null) return;
+  const s = getSession(); if (!s || !s.t) return;
+  try {
+    const r = await api({ action: 'setregion', t: s.t, target: u, region: String(v).trim() });
+    if (!r || !r.ok) { toast('مقدرتش أحفظ المنطقة: ' + srvErrAr_((r && r.err) || '?')); return; }
+    const row = (window.SRV_USERS || []).find(function (x) { return uKey(x.u) === uKey(u); });
+    if (row) row.region = r.region || '';
+    toast('المنطقة اتحفظت: ' + (r.region || 'من غير منطقة'));
+    renderTeam();
+  } catch (e) { toast('مقدرتش أحفظ المنطقة — مفيش نت'); }
+}
 
 /* ===== التشغيل ===== */
-el('authForm').addEventListener('submit', authSubmit);
 el('btnLogout').addEventListener('click', function () { logout(false); });
 (async function start(){
   const sess = getSession();
