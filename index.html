@@ -375,6 +375,22 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
   .top{padding:12px 14px 10px}
   .who{max-width:44%;font-size:11.5px}
 }
+/* ===== الهيدر يظهر كامل على الموبايل ===== */
+.top{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.brand{display:flex;align-items:center;gap:9px;min-width:0;flex:1 1 auto}
+.brand .logo{display:grid!important;width:38px;height:38px;flex:none}
+.brand>div{min-width:0}
+.brand h1{color:#14233B!important;background:none!important;-webkit-text-fill-color:#14233B!important;font-size:15.5px;line-height:1.2;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand p{display:block!important;color:#5b6b7f!important;-webkit-text-fill-color:#5b6b7f!important;font-size:10.5px;line-height:1.3;margin:1px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
+@media (max-width:759px){
+  .top{padding:10px 12px 8px;gap:8px}
+  .brand{gap:8px}
+  .brand .logo{width:34px;height:34px;border-radius:10px}
+  .brand .logo .mqlogo{width:24px;height:24px}
+  .brand h1{font-size:14.5px}
+  .brand p{font-size:9.5px;max-width:50vw}
+  .who{max-width:36%;font-size:10.5px}
+}
 </style>
 </head>
 <body>
@@ -2692,7 +2708,8 @@ async function loadTenants(){
         '<span class="pill ' + cls + '" style="margin-inline-start:8px">' + st + '</span>' +
         '<button class="btn primary" data-open="' + esc(t.id) + '" style="margin-inline-start:8px">افتح الشركة</button>' +
         '<button class="btn ghost" data-co="' + esc(t.id) + '" data-st="' + (t.status === 'active' ? 'suspended' : 'active') + '" style="margin-inline-start:8px">' +
-        (t.status === 'active' ? 'أوقفها' : 'افتحها') + '</button></div>';
+        (t.status === 'active' ? 'أوقفها' : 'افتحها') + '</button>' +
+        '<button class="btn ghost" data-delco="' + esc(t.id) + '" data-name="' + esc(t.name) + '" style="margin-inline-start:8px;color:#b42318;border-color:#f0c8c2">امسح</button></div>';
     }).join('') || '<div class="hint">مفيش شركات لسه</div>';
   } catch (e) { box.innerHTML = '<div class="warn">مفيش نت</div>'; }
 }
@@ -2727,6 +2744,19 @@ async function openCompany(id){
     toast('داخل شركة ' + r.tenant.name);
   } catch (e) { toast('مفيش نت'); }
 }
+async function delCompany(id, name){
+  const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
+  const t = (window.TENANTS || []).filter(function (x) { return x.id === id; })[0] || {};
+  const typed = prompt('مسح شركة «' + name + '» نهائيًا؟\nهيتشال: ' + toAr(t.users || 0) + ' يوزر + ' + toAr(t.rows || 0) + ' صف + ملف الشيت بتاعها (بيتأرشف).\nمش ممكن الرجوع بعد كده.\n\nاكتب اسم الشركة للتأكيد:', '');
+  if (typed === null) return;
+  if (String(typed).trim() !== String(name)) return toast('التأكيد غلط — لازم تكتب اسم الشركة بالحرف');
+  try {
+    const r = await api({ action: 'superdel', op: 'company', t: s.t, id: id, confirm: String(typed).trim() });
+    if (!r.ok) return toast(r.reason || errText(r));
+    toast('اتمسحت «' + r.name + '» — ' + toAr(r.users || 0) + ' يوزر، ' + toAr(r.rows || 0) + ' صف، والملف ' + (r.fileTrashed ? 'اتأرشف' : 'ماكانش موجود'));
+    await loadTenants();
+  } catch (e) { toast('مفيش نت'); }
+}
 async function backToCompanies(){
   const s = getSession();
   let sup = null;
@@ -2748,6 +2778,8 @@ function bindCompanies(){
   const b = el('btnNewCo'); if (b) b.addEventListener('click', newCompany);
   const box = el('coList');
   if (box) box.addEventListener('click', async function (e) {
+    const dc = e.target.closest('[data-delco]');
+    if (dc) { e.preventDefault(); await delCompany(dc.dataset.delco, dc.dataset.name); return; }
     const op = e.target.closest('[data-open]');
     if (op) { e.preventDefault(); await openCompany(op.dataset.open); return; }
     const t = e.target.closest('[data-co]'); if (!t) return;
@@ -2813,7 +2845,7 @@ function renderTeam(){
       '<button class="btn ghost sm" data-exportuser="' + esc(u.u) + '">نزّل شيته</button>' +
       '<button class="btn ghost sm" data-roleuser="' + esc(u.u) + '">' + (isAdmin ? 'خليه يوزر' : 'خليه أدمن') + '</button>' +
       '<button class="btn ghost sm" data-resetpw="' + esc(u.u) + '">إعادة تعيين الباسورد</button>' +
-      (isAdmin ? '' : '<button class="btn ghost sm" data-deluser="' + esc(u.u) + '">حذف</button>') + '</div>';
+      (isAdmin ? (isSuperRole() ? '<button class="btn ghost sm" data-deluser="' + esc(u.u) + '">مسح الأدمن</button>' : '') : '<button class="btn ghost sm" data-deluser="' + esc(u.u) + '">حذف</button>') + '</div>';
   }).join('');
   const orphans = all.filter(function (c) { return !c.owner; }).length;
   renderCompare();
@@ -2937,12 +2969,21 @@ async function toggleRole(name){
   } catch (e) { toast('مفيش نت'); }
 }
 async function delUserClick(name){
-  if (!confirm('تحذف اليوزر «' + name + '»؟ مش هيقدر يدخل تاني.')) return;
   const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
+  const u = (window.SRV_USERS || []).filter(function (x) { return uKey(x.u) === uKey(name); })[0] || {};
+  const isAdm = u.role === 'admin';
+  const who = (u.name ? u.name + ' (' + name + ')' : name);
+  const co = s.coname ? (' من شركة ' + s.coname) : '';
+  const msg = isAdm
+    ? ('مسح الأدمن «' + who + '»' + co + '؟\n\nاللي هيتشال: حساب الأدمن بس.\nالشركة وملفها وبيانات الشيت هتفضل زي ما هي.')
+    : ('مسح اليوزر «' + who + '»' + co + '؟\n\nاللي هيتشال: الحساب بس.\nبيانات الشيت الرئيسي مش هتتمسح.');
+  if (!confirm(msg)) return;
   try {
-    const r = await api({ action: 'deluser', t: s.t, target: name });
-    if (!r.ok) return toast(r.err === 'admin' ? 'مش ممكن تحذف الأدمن' : 'مش عارف أحذف');
-    toast('اتحذف ' + name);
+    const r = isSuperRole()
+      ? await api({ action: 'superdel', op: isAdm ? 'admin' : 'user', tid: s.tenant, t: s.t, target: name })
+      : await api({ action: 'deluser', t: s.t, target: name });
+    if (!r.ok) return toast(r.reason || (r.err === 'admin' ? 'مش ممكن تحذف الأدمن' : errText(r)));
+    toast('اتمسح ' + who + ' — البيانات زي ما هي');
     await syncPull();
   } catch (e) { toast('مفيش نت'); }
 }
