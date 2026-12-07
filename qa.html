@@ -862,31 +862,43 @@ function switchBook(id){
   saveState(); renderAll(); renderSettings();
 }
 async function wipeBookServer_(book){
+  /* الحذف مربوط بصاحب الشيت واسم شيتُه بالظبط — مش بأسماء المالكين اللي في الذاكرة.
+     السبب: أكتر من فرع ممكن يكون عندهم شيت بنفس الاسم، والحذف بالاسم لوحده بيمسح شغل فروع تانية. */
   const s = getSession();
   if (!s || !s.t || !isAdminRole()) return { rows: 0, users: 0, failed: 0 };
+  const owner = uKey(book.owner || '');
   const shName = String((book.sheet && book.sheet.name) || book.name || '').trim();
-  const owners = {};
-  (book.customers || []).forEach(function (c) { if (c.owner) owners[c.owner] = c.ownerName || c.owner; });
-  let rows = 0, users = 0, failed = 0;
-  const keys = Object.keys(owners);
-  for (let i = 0; i < keys.length; i++) {
-    try {
-      const r = await api({ action: 'replace', t: s.t, user: owners[keys[i]], name: shName, sheet: shName, rows: [], baseUpd: bookUpd_(owners[keys[i]], shName) });
-      if (r && r.ok) { rows += (r.removed || 0); users++; } else failed++;
-    } catch (e) { failed++; }
-  }
-  return { rows: rows, users: users, failed: failed };
+  if (!owner || !shName) return { rows: 0, users: 0, failed: 1, err: 'nobook' };
+  try {
+    const r = await api({ action: 'replace', t: s.t, user: owner, name: shName, sheet: shName, rows: [], baseUpd: bookUpd_(owner, shName) });
+    if (r && r.ok) return { rows: (r.removed || 0), users: 1, failed: 0 };
+    return { rows: 0, users: 0, failed: 1, err: (r && r.err) || '?' };
+  } catch (e) { return { rows: 0, users: 0, failed: 1, err: 'net' }; }
 }
 async function deleteBook(id){
   if (!isAdminRole()) return;
   if (subBlock()) return;
   const b = lib.books.find(function (x) { return x.id === id; });
   if (!b) return;
-  const n = (b.customers || []).length;
-  if (!confirm('هتمسح شيت «' + b.name + '» (' + n + ' عميل) من الجهاز ومن السيرفر. متأكد؟')) return;
+  const owner = uKey(b.owner || '');
+  const shName = String((b.sheet && b.sheet.name) || b.name || '').trim();
+  if (!owner || !shName) { toast('الشيت ده مش مربوط بصاحب واسم شيت — مش هينفع أمسحه من السيرفر'); return; }
+  const s = getSession(); if (!s || !s.t) { toast('اقفل وافتح تاني'); return; }
+  /* عدد الصفوف الحقيقي من السيرفر قبل أي مسح — مفيش مسح على أرقام الجهاز */
+  let cnt = null;
+  try { const uc = await api({ action: 'usercount', t: s.t, user: owner }); if (uc && uc.ok) cnt = uc; } catch (e) {}
+  if (!cnt) { toast('مش قادر أتأكد من عدد صفوف الشيت على السيرفر — مش همسح'); return; }
+  const real = Number(cnt.rows || 0);
+  if (!real) { toast('السيرفر بيقول مفيش صفوف لليوزر ده — مش محتاج مسح'); return; }
+  const names = (cnt.names || []).filter(function (n) { return String(n) === shName; });
+  if (!names.length) { toast('السيرفر ملقاش شيت اسمه «' + shName + '» عند ' + (b.ownerName || owner) + ' — مش همسح'); return; }
+  const others = (cnt.names || []).filter(function (n) { return String(n) !== shName; });
+  const msg = 'هتمسح شيت «' + b.name + '» بتاع ' + (b.ownerName || owner) + ' — السيرفر بيقول ' + toAr(real) + ' صف لليوزر ده.' +
+    (others.length ? '\nوعنده شيتات تانية مش هتتلمس: ' + others.join(' · ') : '') + '\nمتأكد؟';
+  if (!confirm(msg)) return;
   toast('بمسح من السيرفر...');
   const r = await wipeBookServer_(b);
-  if (r.failed) { toast('مش قادر أمسح من السيرفر — الشيت زي ما هو، جرّب تاني'); return; }
+  if (r.failed) { toast(r.err === 'stale' ? 'النسخة على السيرفر أحدث من اللي معاك — اعمل تحديث وجرّب تاني' : 'مش قادر أمسح من السيرفر — الشيت زي ما هو، جرّب تاني'); return; }
   lib.books = lib.books.filter(function (x) { return x.id !== id; });
   idbDel('orig:' + id);
   clearCache_();
