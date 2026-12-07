@@ -961,8 +961,22 @@ const STATUS = {
   callback:     { label: 'معاودة',   cls: 'callback' },
   alreadysub:   { label: 'مشترك بالفعل', cls: 'interested' },
   subscribed:   { label: 'تم الاشتراك', cls: 'interested' },
-  wrong:        { label: 'رقم غلط',  cls: 'noanswer' }
+  wrong:        { label: 'رقم غلط',  cls: 'noanswer' },
+  resend:       { label: 'معاودة',   cls: 'callback' }
 };
+/* توحيد أسماء النتايج: السيرفر بيسجل «معاودة» اللي جاية من إعادة الإرسال باسم resend */
+function normStatus_(k){
+  const v = String(k == null ? '' : k).trim();
+  if (v === 'resend' || v === 'resent' || v === 'resend_sent') return 'callback';
+  return v;
+}
+/* أي نتيجة مش معروفة (زي صفوف قديمة أو نتيجة جديدة من السيرفر) تتعرض بدل ما تكسر الشاشة */
+function stMeta(k){
+  const m = STATUS[k];
+  if (m) return m;
+  const raw = String(k == null ? '' : k);
+  return { label: raw === 'resend' ? 'معاودة' : (raw || 'بدون نتيجة'), cls: 'new' };
+}
 const STATUS_ORDER = ['new','noanswer','busy','interested','notinterested','callback','alreadysub','subscribed','wrong','answered'];
 const BTN_ORDER = ['noanswer','busy','interested','notinterested','callback','alreadysub','subscribed','wrong'];
 const ANSWERED_SET = ['answered','interested','notinterested','alreadysub','subscribed'];
@@ -1285,11 +1299,11 @@ function renderList(){
   el('list').innerHTML = shownRows.map(c => {
     const s = callStats(c);
     const pill = c.valid
-      ? '<span class="pill ' + STATUS[c.status].cls + '">' + STATUS[c.status].label + '</span>'
+      ? '<span class="pill ' + stMeta(c.status).cls + '">' + stMeta(c.status).label + '</span>'
       : '<span class="pill bad">رقم غلط</span>';
     const sub = c.valid
       ? (c.comment ? 'كومنت: ' + c.comment
-        : (s.n ? 'آخر مكالمة: ' + fmtShort(s.last.t) + ' — ' + STATUS[s.last.result].label + (s.last.note ? ' · ' + s.last.note : '') : 'لسه ما اتصلتش'))
+        : (s.n ? 'آخر مكالمة: ' + fmtShort(s.last.t) + ' — ' + stMeta(s.last.result).label + (s.last.note ? ' · ' + s.last.note : '') : 'لسه ما اتصلتش'))
       : ('مش هينفع يتصل: ' + c.reason);
     const num = c.phone || c.raw || '';
     if (ui.filter === 'new' && c.valid) {
@@ -1353,7 +1367,7 @@ function renderSheet(){
   const tel = c.phone || c.raw;
   const hist = c.calls.slice().reverse().map(x =>
     '<div class="hrow"><span class="when">' + fmtShort(x.t) + '</span>' +
-    '<span>' + STATUS[x.result].label + (x.note ? ' — <span class="note">' + esc(x.note) + '</span>' : '') + '</span></div>'
+    '<span>' + stMeta(x.result).label + (x.note ? ' — <span class="note">' + esc(x.note) + '</span>' : '') + '</span></div>'
   ).join('');
   const statusBtns = BTN_ORDER.map(s =>
     '<button data-s="' + s + '" class="' + (ui.sheetStatus === s ? 'on' : '') + '">' + STATUS[s].label + '</button>'
@@ -1487,7 +1501,7 @@ function recordCall(id, status, noteText){
   c.draftNote = '';
   saveState();
   renderAll();
-  toast('اتسجلت: ' + STATUS[status].label + (note ? ' — ' + note : ''));
+  toast('اتسجلت: ' + stMeta(status).label + (note ? ' — ' + note : ''));
   srvCall(c, status, note);
   return c;
 }
@@ -1508,7 +1522,7 @@ function saveCall(){
   closeSheet();
   renderAll();
   srvCall(c, statusChanged || note ? ui.sheetStatus : '', note);
-  toast(commentChanged && !statusChanged && !note ? 'اتحفظ الكومنت' : 'اتسجلت: ' + STATUS[c.status].label);
+  toast(commentChanged && !statusChanged && !note ? 'اتحفظ الكومنت' : 'اتسجلت: ' + stMeta(c.status).label);
 }
 
 /* ===== التبويبات ===== */
@@ -1937,7 +1951,7 @@ function renderStats(){
       '<span class="avatar">' + esc(initials(c.name)) + '</span>' +
       '<span class="cust-main"><span class="cust-name">' + esc(c.name || 'بدون اسم') + '</span>' +
       '<span class="cust-sub">' + c.calls.length + ' مكالمة · آخرها ' + fmtShort(last.t) + (c.comment ? ' · كومنت: ' + esc(c.comment) : (last.note ? ' · ' + esc(last.note) : '')) + '</span></span>' +
-      '<span class="pill ' + STATUS[c.status].cls + '">' + STATUS[c.status].label + '</span></button>';
+      '<span class="pill ' + stMeta(c.status).cls + '">' + stMeta(c.status).label + '</span></button>';
   }).join('') : '<div class="empty" style="padding:16px 0">لسه مفيش مكالمات.</div>';
 }
 function exportCsv(){
@@ -2912,8 +2926,9 @@ function loadCache_(){
     const d = JSON.parse(localStorage.getItem(cacheKey_()) || 'null');
     if (!d || !Array.isArray(d.rows) || !d.rows.length) return 0;
     state.customers = d.rows.map(function (r) {
-      return { id: uid(), name: r.n || '', raw: '', phone: r.p || '', valid: true, reason: '', status: r.s || 'new',
-        calls: r.k || [], comment: r.c || '', _srvComment: r.c || '', owner: uKey(r.u || ''), ownerName: r.u || '', sheetName: d.sheet || '' };
+      return { id: uid(), name: r.n || '', raw: '', phone: r.p || '', valid: true, reason: '', status: normStatus_(r.s) || 'new',
+        calls: (r.k || []).map(function (x) { return (x && x.result) ? Object.assign({}, x, { result: normStatus_(x.result) }) : x; }),
+        comment: r.c || '', _srvComment: r.c || '', owner: uKey(r.u || ''), ownerName: r.u || '', sheetName: d.sheet || '' };
     });
     if (!state.sheet) state.sheet = { name: d.sheet || 'الشيت', headers: ['الاسم', 'الرقم', 'الحالة', 'الملاحظات'], rows: [] };
     else if (!state.sheet.name) state.sheet.name = d.sheet || 'الشيت';
@@ -2975,7 +2990,9 @@ function hydrate(r){
     const ph = normalizePhone(row.raw || row.phone);
     out.push({
       id: prev ? prev.id : uid(), name: row.name || '', raw: row.raw || row.phone, phone: ph.phone || fixPhone_(row.phone),
-      valid: ph.valid, reason: ph.reason, status: row.status || 'new', calls: row.calls || [], comment: row.comment || '',
+      valid: ph.valid, reason: ph.reason, status: normStatus_(row.status) || 'new',
+      calls: (row.calls || []).map(function (x) { return (x && x.result) ? Object.assign({}, x, { result: normStatus_(x.result) }) : x; }),
+      comment: row.comment || '',
       _srvComment: row.comment || '',
       owner: uKey(row.user), ownerName: row.user || '', sheetName: row.sheet || ''
     });
