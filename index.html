@@ -477,6 +477,13 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
             </select>
           </div>
         </div>
+        <div id="repWrap" hidden style="margin-top:14px;border-top:1px dashed #e3ded9;padding-top:12px">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;cursor:pointer">
+            <input type="checkbox" id="repOn" style="width:20px;height:20px">
+            <span>امسح شيتي وارفع من جديد</span>
+          </label>
+          <p class="hint" id="repHint" style="margin:8px 0 0">بيتمسح شيت اليوزر المختار بالكامل ويترفع الملف الجديد مكانه. الافتراضي إن الرفع بيضيف بس ومش بيمسح حاجة.</p>
+        </div>
       </div>
       <div class="card">
         <h2>ارمي الشيت هنا</h2>
@@ -2306,6 +2313,8 @@ function bind(){
     if (sel2) sel2.hidden = !!_dOn.checked;
     if (box2) box2.hidden = !_dOn.checked;
     if (mw2) mw2.hidden = !_dOn.checked;
+    const rw2 = el('repWrap');
+    if (rw2) { rw2.hidden = !!_dOn.checked || !isAdminRole(); if (_dOn.checked) { const r2 = el('repOn'); if (r2) r2.checked = false; } }
   });
   el('btnBackup').addEventListener('click', backup);
   el('restoreInput').addEventListener('change', e => { const f = e.target.files[0]; if (f) restore(f); e.target.value = ''; });
@@ -2552,6 +2561,7 @@ function applyRole(){
   bco.hidden = !(supSess && supSess.t && !sup);
   const lo = el('btnLogout'); if (lo) lo.hidden = false;
   const uw = el('uploadWhoCard'); if (uw) uw.hidden = !admin;
+  const rw = el('repWrap'); if (rw) rw.hidden = !admin;
 }
 
 async function enterApp(sess){
@@ -2666,23 +2676,41 @@ async function pushUploadRows(items, meta){
     const n = normalizePhone(it.raw);
     return { name: it.name || '', phone: n.valid ? n.phone : String(it.raw || ''), raw: it.raw || '' };
   };
+  const repOn = !!(el('repOn') && el('repOn').checked && isAdminRole());
+  const allRows = items.map(mapRow);
   try {
+    if (repOn) {
+      if (targets.length !== 1) { toast('«امسح شيتي وارفع من جديد» بيتم ليوزر واحد بس — اختار يوزر واحد أو اقفل الخيار'); return; }
+      const u = targets[0];
+      const have = (state.customers || []).filter(function (c) { return c.owner === uKey(u); }).length;
+      const nm = (meta && meta.name) || u;
+      const q = 'هيتمسح شيت «' + u + '» بالكامل: ' + toAr(have) + ' صف موجود، وهيرجع يترفع ' + toAr(allRows.length) + ' صف مكانهم.\n\nمفيش رجوع بعد التأكيد. متأكد؟';
+      if (!window.confirm(q)) return;
+      const rr = await api({ action: 'replace', t: s.t, user: u, name: nm, rows: allRows });
+      if (!rr || !rr.ok) { toast('الاستبدال فشل (' + ((rr && rr.err) || '?') + ')'); return; }
+      toast('اتمسح ' + toAr(rr.removed) + ' صف واترفع ' + toAr(rr.added) + ' على ' + u);
+      await syncPull();
+      return;
+    }
     if (targets.length === 1) {
-      const rows = items.map(mapRow);
-      const r = await api({ action: 'push', t: s.t, user: targets[0], name: (meta && meta.name) || targets[0], rows: rows });
+      const r = await api({ action: 'push', t: s.t, user: targets[0], name: (meta && meta.name) || targets[0], rows: allRows });
       if (!r.ok) { toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل (' + (r.err || '?') + ')'); return; }
-      toast('اترفع ' + r.rows + ' صف على حساب ' + targets[0]);
+      toast('اترفع ' + toAr(r.rows) + ' صف على حساب ' + targets[0] + (r.dups ? ' — مكرر ' + toAr(r.dups) : ''));
       await syncPull();
       return;
     }
     const mode = (el('distMode') && el('distMode').value) || 'split';
-    const chunks = mode === 'all' ? targets.map(function () { return items; }) : splitEven_(items, targets.length);
+    if (mode === 'split') {
+      const r = await api({ action: 'distribute', t: s.t, users: targets, name: (meta && meta.name) || '', rows: allRows });
+      if (!r || !r.ok) { toast('التوزيع فشل (' + ((r && r.err) || '?') + ')'); return; }
+      toast('اتوزّع ' + toAr(r.added) + ' رقم على ' + toAr(r.users) + ' يوزر' + (r.dups ? ' — مكرر ' + toAr(r.dups) : ''));
+      await syncPull();
+      return;
+    }
     let okN = 0, failN = 0, total = 0;
     for (let i = 0; i < targets.length; i++) {
-      const rows = (chunks[i] || []).map(mapRow);
-      if (!rows.length) continue;
-      const r = await api({ action: 'push', t: s.t, user: targets[i], name: (meta && meta.name) || targets[i], rows: rows });
-      if (r && r.ok) { okN++; total += rows.length; } else failN++;
+      const r = await api({ action: 'push', t: s.t, user: targets[i], name: (meta && meta.name) || targets[i], rows: allRows });
+      if (r && r.ok) { okN++; total += allRows.length; } else failN++;
     }
     toast('اتوزّع ' + toAr(total) + ' رقم على ' + toAr(okN) + ' يوزر' + (failN ? ' — فشل ' + toAr(failN) : ''));
     await syncPull();
