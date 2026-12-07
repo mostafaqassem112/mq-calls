@@ -2036,6 +2036,7 @@ function importItems(items, meta){
   pushUploadRows(items, meta, function () {
     state.customers = snapCust; state.sheet = snapSheet;
     saveState(); renderAll();
+    try { showView('import'); } catch (e) {}
   });
   return { added: added, dup: dup, bad: bad, badList: badList };
 }
@@ -3164,8 +3165,7 @@ async function syncPull(){
   if (!s || !s.t) return;
   window.SRV_LOADING = true; window.SRV_FAIL = false;
   try {
-    const wantSheet = String((state && (state.name || (state.sheet && state.sheet.name))) || '').trim();
-    const r = await api({ action: 'pull', t: s.t, sheet: wantSheet });
+    const r = await api({ action: 'pull', t: s.t });
     if (!r.ok) { if (r.err === 'auth') { clearSession(); authScreen('login'); return; } window.SRV_FAIL = true; return; }
     hydrate(r);
   } catch (e) {
