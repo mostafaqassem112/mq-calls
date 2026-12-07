@@ -2101,7 +2101,10 @@ function buildXlsxBase_(headers, rows){
     + '<sheetFormatPr defaultRowHeight="15"/>'
     + '<cols><col min="1" max="' + maxc + '" width="18" customWidth="1"/></cols>'
     + '<sheetData>' + sd + '</sheetData></worksheet>';
-  const sheetName = String((state.sheet && state.sheet.name) || 'الشيت').replace(/[\/?*[]:]/g, ' ').slice(0, 31) || 'Sheet1';
+  let sheetName = String((state.sheet && state.sheet.name) || 'الشيت');
+  var badChars = [String.fromCharCode(92), '/', '?', '*', '[', ']', ':', String.fromCharCode(34), '<', '>', '|'];
+  badChars.forEach(function (ch) { sheetName = sheetName.split(ch).join(' '); });
+  sheetName = sheetName.slice(0, 31).trim() || 'Sheet1';
   const typesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
     + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
