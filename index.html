@@ -3183,7 +3183,7 @@ function hydrate(r){
   USERS.users = {};
   window.SRV_USERS.forEach(function (u) { USERS.users[uKey(u.u)] = { u: u.u, role: u.role }; });
   if (!USERS.users[AUTH.u]) USERS.users[AUTH.u] = { u: AUTH.name || AUTH.u, role: AUTH.role };
-  if (!(r.rows || []).length) {
+  if (!(r.rows || []).length && !((r.sheetsMeta || []).length)) {
     saveState(); renderAll();
     if (ui.view === 'team') renderTeam();
     refreshUploadUsers();
