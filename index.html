@@ -520,6 +520,32 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
       <div class="about" style="margin-top:8px">ده نفس ملف الإكسل اللي اترفع: كل الصفحات زي ما هي، بنفس الصفوف والصيغ والتنسيق، وزيادة عمود واحد في الآخر: كومنت، في كل صفحة فيها أرقام عملاء. الصفحات اللي مش بيانات (ملخص أو تعليمات أو فاضية) بتفضل زي ما هي. الحالة وتاريخ آخر مكالمة بيفضلوا جوه التطبيق.</div>
       <div class="sheet-actions"><button class="btn ghost wide" id="btnExportCsv">نزّل CSV — ملف مختلف، مش نفس الشيت</button></div>
     </div>
+    <div class="stack">
+      <div class="card">
+        <h2>إعادة إرسال المعاودة</h2>
+        <p class="hint">الأرقام اللي عليها «معاودة» تتبعت تاني لأي يوزر — حتى لو مش اللي كلمها الأول. الأربعة دول مقفولين نهائيًا ومش بيرجعوا لأي حد: غير مهتم · رقم غلط · اشترك · مشترك بالفعل.</p>
+        <div class="sheet-actions">
+          <button class="btn primary" id="btnLoadPool">هات الأرقام اللي عليها معاودة</button>
+        </div>
+        <div id="poolMeta" class="hint" style="margin-top:10px"></div>
+        <div id="cbList" class="stack" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h2>هتروح لمين؟</h2>
+        <p class="hint">اختار يوزر أو أكتر. الصف بيوصل ومعاه حالته القديمة وملاحظات اللي كلمه الأول، عشان اللي هيكلم يبقى عارف إن دي معاودة.</p>
+        <div id="rsUsers" class="dist-users" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+        <div style="margin-top:10px">
+          <select id="rsMode" style="width:100%;min-height:44px;border:1px solid #ddd9d6;border-radius:12px;padding:10px;background:#fff;font-size:15px">
+            <option value="split">اقسم الأرقام بالتساوي عليهم</option>
+            <option value="all">نفس الأرقام لكل واحد فيهم</option>
+          </select>
+        </div>
+        <div class="sheet-actions" style="margin-top:10px">
+          <button class="btn primary" id="btnResend">ابعت المختار</button>
+        </div>
+        <div id="rsReport"></div>
+      </div>
+    </div>
   </section>
 
   <!-- الفريق -->
@@ -607,6 +633,7 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
       </div>
     </div>
   </section>
+
 </main>
 
 <nav class="tabs" id="tabs">
@@ -1335,10 +1362,11 @@ function showView(v){
   ui.view = v;
   ['list','import','stats','settings','team','companies'].forEach(k => { const n = el('view-' + k); if (n) n.hidden = (k !== v); });
   Array.from(el('tabs').children).forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  if (v === 'stats') renderStats();
+  if (v === 'stats') { renderStats(); if (isAdminRole() && !isSuperRole()) { (async function () { try { if (!window.SRV_USERS.length) await syncPull(); } catch (e) {} refreshRsUsers(); if (!window.POOL) loadPool(); })(); } }
   if (v === 'settings') renderSettings();
   if (v === 'team') renderTeam();
   if (v === 'companies') loadTenants();
+
   window.scrollTo(0, 0);
 }
 function renderAll(){ renderBooks(); renderChips(); renderList(); if (ui.view === 'stats') renderStats(); if (ui.view === 'team') renderTeam(); }
@@ -2866,6 +2894,91 @@ el('btnLogout').addEventListener('click', function () { logout(false); });
   if (!SRV) { authScreen('offline'); return; }
   authScreen(SRV.ready ? 'login' : 'setup');
 })();
+
+/* ===== إعادة إرسال المعاودة + الحالات المقفولة نهائيًا ===== */
+const BLOCKED_STATUSES = ['notinterested', 'wrong', 'subscribed', 'alreadysub'];
+const BLOCKED_LABELS = { notinterested: 'غير مهتم', wrong: 'رقم غلط', subscribed: 'اشترك', alreadysub: 'مشترك بالفعل' };
+const CALLBACK_STATUSES = ['callback'];
+function isBlockedStatus_(s) { return BLOCKED_STATUSES.indexOf(String(s == null ? '' : s).trim()) >= 0; }
+function isCallbackStatus_(s) { const v = String(s == null ? '' : s).trim(); return CALLBACK_STATUSES.indexOf(v) >= 0 || v === 'كلمني بعدين' || v === 'معاودة'; }
+function rsDate(iso) { if (!iso) return ''; try { return new Date(iso).toLocaleDateString('ar-EG'); } catch (e) { return String(iso).slice(0, 10); } }
+function refreshRsUsers() {
+  const box = el('rsUsers'); if (!box) return;
+  const list = (window.SRV_USERS || []).filter(function (u) { return u.role !== 'admin'; });
+  const prev = {};
+  Array.prototype.slice.call(box.querySelectorAll('input[type=checkbox]')).forEach(function (i) { prev[i.value] = i.checked; });
+  box.innerHTML = list.map(function (u) {
+    return '<label style="display:flex;align-items:center;gap:6px;background:#f7f5f3;border:1px solid #e3ded9;border-radius:999px;padding:6px 10px;font-size:14px;cursor:pointer">' +
+      '<input type="checkbox" value="' + esc(u.u) + '" style="width:18px;height:18px"' + (prev[u.u] ? ' checked' : '') + '>' +
+      '<span>' + esc(u.name || u.u) + '</span></label>';
+  }).join('') || '<div class="hint">مفيش يوزرز لسه — ضيفهم من «الفريق».</div>';
+}
+async function loadPool() {
+  const s = getSession(); if (!s || !s.t) return;
+  const box = el('cbList'); if (!box) return;
+  box.innerHTML = '<div class="hint">بجيب القايمة…</div>';
+  try {
+    const r = await api({ action: 'pool', t: s.t });
+    if (!r.ok) { box.innerHTML = '<div class="warn">مش قادر أجيب القايمة (' + esc(r.err || '?') + ')</div>'; return; }
+    window.POOL = r; renderPool();
+  } catch (e) { box.innerHTML = '<div class="warn">مفيش نت</div>'; }
+}
+function renderPool() {
+  const r = window.POOL || { callbacks: [] }, box = el('cbList'); if (!box) return;
+  const meta = el('poolMeta');
+  if (meta) meta.innerHTML = '<b>' + toAr((r.callbacks || []).length) + '</b> رقم عليه معاودة · <b>' + toAr(r.availableCount || 0) + '</b> رقم لسه ما اتصلش بيه · <b>' + toAr(r.blockedCount || 0) + '</b> رقم مقفول نهائيًا';
+  const cb = r.callbacks || [];
+  if (!cb.length) { box.innerHTML = '<div class="hint">مفيش أرقام عليها معاودة دلوقتي.</div>'; return; }
+  box.innerHTML = '<label style="display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:6px"><input type="checkbox" id="cbAll" style="width:20px;height:20px"><span>اختار الكل</span></label>' +
+    cb.map(function (c) {
+      const st = STATUS[c.status] ? STATUS[c.status].label : (c.statusLabel || '');
+      return '<div class="cust" style="align-items:flex-start">' +
+        '<input type="checkbox" class="cbPick" data-phone="' + esc(c.phone) + '" style="width:20px;height:20px;margin-top:4px">' +
+        '<div style="flex:1"><b style="display:block">' + esc(c.name || '—') + '</b>' +
+        '<span class="hint" dir="ltr">' + esc(c.phone) + '</span>' +
+        '<div class="hint">آخر مرة: ' + esc(c.user || '?') + ' · ' + esc(rsDate(c.at)) + (c.sends > 1 ? ' · اتبعت ' + toAr(c.sends) + ' مرة' : '') + '</div>' +
+        (c.comment ? '<div class="hint">ملاحظة: ' + esc(c.comment) + '</div>' : '') + '</div>' +
+        '<span class="pill callback" style="margin-inline-start:8px">' + esc(st || 'معاودة') + '</span></div>';
+    }).join('');
+  const all = el('cbAll');
+  if (all) all.addEventListener('change', function () { Array.prototype.slice.call(box.querySelectorAll('.cbPick')).forEach(function (i) { i.checked = all.checked; }); });
+}
+async function doResend() {
+  const s = getSession(); if (!s || !s.t) return;
+  const box = el('cbList');
+  const picked = Array.prototype.slice.call(box ? box.querySelectorAll('.cbPick:checked') : []).map(function (i) { return i.dataset.phone; });
+  const users = Array.prototype.slice.call(document.querySelectorAll('#rsUsers input[type=checkbox]:checked')).map(function (i) { return i.value; });
+  const rep = el('rsReport');
+  if (!picked.length) { toast('اختار رقم واحد على الأقل'); return; }
+  if (!users.length) { toast('اختار اليوزر اللي هيستلم'); return; }
+  const mode = (el('rsMode') && el('rsMode').value) || 'split';
+  const btn = el('btnResend'); if (btn) btn.disabled = true;
+  try {
+    const r = await api({ action: 'resend', t: s.t, phones: picked, users: users, mode: mode });
+    const sk = (r && r.skipped) || [];
+    if (!r.ok) {
+      const why = sk.map(function (x) { return esc(x.label || x.reason); }).slice(0, 12);
+      if (rep) rep.innerHTML = '<div class="warn" style="margin-top:10px">مش هينفع يتبعتوا: ' + (why.join(' · ') || esc(errText(r))) + '</div>';
+      toast('مفيش حاجة اتبعتت');
+      return;
+    }
+    toast('اتبعت ' + toAr(r.sent) + ' رقم');
+    if (rep) {
+      const per = Object.keys(r.perUser || {}).map(function (u) { return esc(u) + ': ' + toAr(r.perUser[u]); }).join(' · ');
+      rep.innerHTML = '<div class="hint" style="margin-top:10px"><b>اتبعت ' + toAr(r.sent) + ' رقم</b>' + (per ? ' — ' + per : '') + '</div>' +
+        (sk.length ? '<div class="warn" style="margin-top:8px">اتخطى ' + toAr(sk.length) + ': ' + sk.map(function (x) { return esc(x.label || x.reason); }).slice(0, 12).join(' · ') + '</div>' : '');
+    }
+    await loadPool();
+    if (typeof syncPull === 'function') { try { await syncPull(); } catch (e) {} }
+  } catch (e) { toast('مفيش نت'); }
+  finally { if (btn) btn.disabled = false; }
+}
+function bindResend() {
+  const b = el('btnLoadPool'); if (b) b.addEventListener('click', loadPool);
+  const s = el('btnResend'); if (s) s.addEventListener('click', doResend);
+  refreshRsUsers();
+}
+bindResend();
 </script>
 
 <script>
