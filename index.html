@@ -569,8 +569,9 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
     </div>
     <div class="card" style="margin-top:12px">
       <h2>ضيف يوزر</h2>
-      <p class="hint">اكتب اسم اليوزر بس — مفيش باسورد هنا. اليوزر بيكتب الباسورد بتاعه بنفسه أول مرة يدخل، وبيفضل زي ما هو لحد ما تحذفه.</p>
+      <p class="hint">اسم اليوزر (اللي بيدخل بيه) + اسم الشخص (اللي هيظهر في «أهلاً …»). مفيش باسورد هنا — اليوزر بيكتب الباسورد بتاعه بنفسه أول مرة يدخل.</p>
       <input id="newUserName" placeholder="اسم اليوزر" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px 12px;font-size:16px">
+      <input id="newPersonName" placeholder="اسم الشخص (إجباري)" style="width:100%;min-height:46px;border:1px solid #ddd9d6;border-radius:12px;padding:10px 12px;font-size:16px;margin-top:8px">
       <div class="sheet-actions"><button class="btn" id="btnAddUser">ضيف يوزر</button></div>
     </div>
   </section>
@@ -2339,7 +2340,7 @@ async function api(o){
   return j;
 }
 function errText(r){
-  const m = { taken:'اليوزر ده عنده باسورد بالفعل — سجّل دخول', nouser:'اليوزر ده مش موجود', master:'الحساب ده مش بيتغير', short:'الباسورد ٦ حروف على الأقل', auth:'مش مسموح', missing:'فيه خانة فاضية', exists:'اليوزر موجود بالفعل', admin:'مش مسموح بالعملية دي', lastadmin:'لازم يفضل أدمن واحد على الأقل', "admin exists":'فيه أدمن بالفعل — سجّل دخول', forbidden:'مش مسموح' };
+  const m = { taken:'اليوزر ده عنده باسورد بالفعل — سجّل دخول', nouser:'اليوزر ده مش موجود', master:'الحساب ده مش بيتغير', short:'الباسورد ٦ حروف على الأقل', auth:'مش مسموح', missing:'فيه خانة فاضية', exists:'اليوزر موجود بالفعل', admin:'مش مسموح بالعملية دي', lastadmin:'لازم يفضل أدمن واحد على الأقل', "admin exists":'فيه أدمن بالفعل — سجّل دخول', forbidden:'مش مسموح', needname:'لازم تكتب اسم الشخص', file:'ملف الشركة مش موجود ومش قادر أعمله', notenant:'مفيش شركات لسه', suspended:'الشركة موقوفة' };
   const code = String((r && r.err) || '');
   return m[code] || ('خطأ من السيرفر: ' + (code || 'من غير تفاصيل'));
 }
@@ -2718,19 +2719,30 @@ async function openCompany(id){
   if (isSuperRole()) { try { localStorage.setItem('mq_super_sess', JSON.stringify(s)); } catch (e) {} }
   try {
     const r = await api({ action: 'opencompany', t: s.t, id: id || '' });
-    if (!r.ok) { toast(r.err === 'suspended' ? 'الشركة موقوفة' : (r.err === 'notenant' ? 'مفيش شركات لسه' : 'مش قادر أفتح الشركة')); return; }
+    if (!r.ok) { toast(r.reason || (r.err === 'suspended' ? 'الشركة موقوفة' : (r.err === 'notenant' ? 'مفيش شركات لسه' : 'مش قادر أفتح الشركة (' + (r.err || '?') + ')'))); return; }
     try { localStorage.setItem('mq_co_last', r.tenant.id); } catch (e) {}
-    setSession({ u: r.user, t: r.t, role: 'master', display: r.display || r.user, tenant: r.tenant.id, coname: r.tenant.name });
+    if (r.fixed) toast(r.fixed === 'created' ? 'ملف الشركة كان مش موجود — عملته' : 'ربطت ملف الشركة من جديد');
+    setSession({ u: r.user, t: r.t, role: 'master', display: r.display || r.user, tenant: r.tenant.id, coname: r.tenant.name, su: r.su || 1 });
     await enterApp(getSession());
     toast('داخل شركة ' + r.tenant.name);
   } catch (e) { toast('مفيش نت'); }
 }
-function backToCompanies(){
+async function backToCompanies(){
+  const s = getSession();
   let sup = null;
   try { sup = JSON.parse(localStorage.getItem('mq_super_sess') || 'null'); } catch (e) {}
+  if (s && s.t) {
+    try {
+      const r = await api({ action: 'companies', t: s.t });
+      if (r && r.ok) {
+        sup = { u: r.user, t: r.t, role: 'super', display: r.display || r.user, tenant: '' };
+        try { localStorage.setItem('mq_super_sess', JSON.stringify(sup)); } catch (e) {}
+      }
+    } catch (e) {}
+  }
   if (!sup || !sup.t) { toast('سجّل خروج ودخول تاني'); return; }
   setSession(sup);
-  enterApp(sup);
+  await enterApp(sup);
 }
 function bindCompanies(){
   const b = el('btnNewCo'); if (b) b.addEventListener('click', newCompany);
@@ -2796,7 +2808,8 @@ function renderTeam(){
     const mine = all.filter(function (c) { return c.owner === k; });
     const cl = mine.reduce(function (a, c) { return a + (c.calls || []).length; }, 0);
     const isAdmin = u.role === 'admin';
-    return '<div class="urow"><div class="umain"><b>' + esc(u.u) + (isAdmin ? ' · أدمن' : '') + '</b><span>' + mine.length + ' عميل · ' + cl + ' مكالمة · ' + (u.claimed ? 'باسورد متسجل' : 'لسه مادخلش') + '</span></div>' +
+    return '<div class="urow"><div class="umain"><b>' + esc(u.name || u.u) + (isAdmin ? ' · أدمن' : '') + '</b><span>' + esc(u.u) + ' · ' + mine.length + ' عميل · ' + cl + ' مكالمة · ' + (u.claimed ? 'باسورد متسجل' : 'لسه مادخلش') + '</span></div>' +
+      '<button class="btn ghost sm" data-rename="' + esc(u.u) + '">تعديل الاسم</button>' +
       '<button class="btn ghost sm" data-exportuser="' + esc(u.u) + '">نزّل شيته</button>' +
       '<button class="btn ghost sm" data-roleuser="' + esc(u.u) + '">' + (isAdmin ? 'خليه يوزر' : 'خليه أدمن') + '</button>' +
       '<button class="btn ghost sm" data-resetpw="' + esc(u.u) + '">إعادة تعيين الباسورد</button>' +
@@ -2870,14 +2883,33 @@ function exportCombined(onlyUser){
 
 async function addUserClick(){
   const inp = el('newUserName');
+  const pn = el('newPersonName');
   const name = inp.value.trim();
+  const person = (pn ? pn.value : '').trim();
   if (!name) return toast('اكتب اسم اليوزر');
+  if (!person) { if (pn) pn.focus(); return toast('اكتب اسم الشخص — ده اللي هيظهر في «أهلاً …»'); }
   const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
   try {
-    const r = await api({ action: 'adduser', t: s.t, target: name });
-    if (!r.ok) return toast(r.err === 'exists' ? 'اليوزر ده موجود بالفعل' : 'مش عارف أضيف اليوزر');
+    const r = await api({ action: 'adduser', t: s.t, target: name, name: person });
+    if (!r.ok) return toast(r.err === 'exists' ? 'اليوزر ده موجود بالفعل' : (r.err === 'needname' ? 'اكتب اسم الشخص' : errText(r)));
     inp.value = '';
-    toast('اتضاف ' + name + ' — هو اللي هيكتب الباسورد بتاعه أول مرة');
+    if (pn) pn.value = '';
+    toast('اتضاف ' + person + ' (' + name + ') — هو اللي هيكتب الباسورد بتاعه أول مرة');
+    await syncPull();
+  } catch (e) { toast('مفيش نت'); }
+}
+async function renameUser(name){
+  const u = (window.SRV_USERS || []).filter(function (x) { return uKey(x.u) === uKey(name); })[0];
+  const cur = (u && u.name) ? u.name : '';
+  const v = prompt('اسم الشخص لـ «' + name + '» (هيظهر في «أهلاً …»)', cur);
+  if (v === null) return;
+  const disp = String(v).trim();
+  if (!disp) return toast('اكتب اسم الشخص');
+  const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
+  try {
+    const r = await api({ action: 'setname', t: s.t, target: name, name: disp });
+    if (!r.ok) return toast(r.err === 'needname' ? 'اكتب اسم الشخص' : errText(r));
+    toast('بقى ' + disp);
     await syncPull();
   } catch (e) { toast('مفيش نت'); }
 }
@@ -2934,7 +2966,9 @@ function bindAdminExtras(){
     const r = e.target.closest('[data-roleuser]');
     if (r) { e.preventDefault(); toggleRole(r.dataset.roleuser); return; }
     const x = e.target.closest('[data-exportuser]');
-    if (x) { e.preventDefault(); exportCombined(x.dataset.exportuser); }
+    if (x) { e.preventDefault(); exportCombined(x.dataset.exportuser); return; }
+    const rn = e.target.closest('[data-rename]');
+    if (rn) { e.preventDefault(); renameUser(rn.dataset.rename); }
   });
   refreshUploadUsers();
 }
