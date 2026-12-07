@@ -868,7 +868,7 @@ async function wipeBookServer_(book){
   const keys = Object.keys(owners);
   for (let i = 0; i < keys.length; i++) {
     try {
-      const r = await api({ action: 'replace', t: s.t, user: owners[keys[i]], name: shName, rows: [] });
+      const r = await api({ action: 'replace', t: s.t, user: owners[keys[i]], name: shName, sheet: shName, rows: [] });
       if (r && r.ok) { rows += (r.removed || 0); users++; } else failed++;
     } catch (e) { failed++; }
   }
@@ -957,8 +957,22 @@ function importWarn(msg){
   if (box) box.innerHTML = '<div class="warn" style="margin:12px 0 0">' + esc(msg) + '</div>';
   toast(msg);
 }
-function srvErrAr_(e){
+function srvErrAr_(e, r){
   const m = String(e || '');
+  if (m === 'noregion') {
+    const parts = [];
+    const bl = (r && r.badRegions) || [];
+    if (bl.length) parts.push('مناطق مفيش يوزر ليها: ' + bl.map(function (x) { return x.region + ' (' + toAr(x.rows) + ' صف)'; }).join('، '));
+    if (r && r.noRegionRows) parts.push('صفوف من غير منطقة: ' + toAr(r.noRegionRows) + ' ومفيش يوزر من غير منطقة');
+    return 'الاستيراد اترفض ومفيش أي صف اتكتب — ' + parts.join(' · ') + '. حدّد منطقة لليوزرز أو ضيف يوزر من غير منطقة وجرّب تاني';
+  }
+  if (m === 'ambig') {
+    const sh = (r && r.sheets) || [];
+    return 'الرقم موجود في أكتر من شيت' + (sh.length ? ' (' + sh.join(' · ') + ')' : '') + ' — مش هكتب على صف تاني. افتح الشيت الصح وجرّب';
+  }
+  if (m === 'subexpired') return 'الاشتراك انتهى — تقدر تشوف بس، مفيش تعديل';
+  if (m === 'nophone') return 'الرقم مش صالح';
+  if (m === 'notfound') return 'الرقم مش موجود في الشيت';
   if (/above the limit|number of cells/i.test(m)) return 'الشيت عدّى سعة التخزين على السيرفر — امسح شيت قديم أو قسّم الشيت';
   if (/too large|payload|size/i.test(m)) return 'الملف كبير على الرفع — قسّمه وارفع جزء جزء';
   if (/auth|notenant|sub/i.test(m)) return 'الجلسة انتهت — سجّل دخول تاني';
@@ -1800,6 +1814,68 @@ const NAME_HINT = /(اسم|عميل|الاسم|name|customer|client|contact)/i;
 
 const NAME_FIRST = /(person|customer|client|contact|عميل|الاسم|اسم)/i;
 const USER_HINT = /(user|username|user ?name|login|agent|owner|sales ?rep|cc ?name|يوزر|مستخدم|اسم المستخدم|المستخدم|موظف|مندوب|كول ?سنتر|الموظف)/i;
+const REGION_ORDER = [/المنطقة|منطقه|region|area|zone/i, /المحافظة|محافظه|governorate/i, /المدينة|مدينه|city/i, /الحي|district/i, /العنوان|address/i];
+function normRegion(v){
+  let s = String(v == null ? '' : v).toLowerCase().trim();
+  if (!s) return '';
+  s = s.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+  s = s.replace(/[\u064B-\u0652\u0640]/g, '');
+  s = s.replace(/[،\/|]/g, ',');
+  s = s.replace(/\s+/g, ' ').trim();
+  const parts = s.split(',').map(x => x.trim().replace(/^ال/, '').trim()).filter(x => x);
+  const seen = {}, out = [];
+  parts.forEach(p => { if (!seen[p]) { seen[p] = 1; out.push(p); } });
+  return out.join(',');
+}
+function regionParts(v){ const n = normRegion(v); return n ? n.split(',') : []; }
+function userRegion_(u){ const row = (window.SRV_USERS || []).find(function (x) { return uKey(x.u) === uKey(u); }); return row ? String(row.region || '') : ''; }
+function byRegionFlag_(c){
+  const rp = regionParts(c && c.region);
+  if (!rp.length || !c.owner) return false;
+  const ur = regionParts(userRegion_(c.owner));
+  if (!ur.length) return false;
+  return rp.some(function (r) { return ur.indexOf(r) >= 0; });
+}
+function planDistribution_(items, targets){
+  const regs = {};
+  (targets || []).forEach(function (u) { regs[uKey(u)] = regionParts(userRegion_(u)); });
+  const keys = Object.keys(regs);
+  const freeKeys = keys.filter(function (k) { return !regs[k].length; });
+  const per = {}, regionPer = {};
+  let byRegion = 0, equal = 0, noRegionRows = 0;
+  const badRegions = [], badMap = {};
+  const load = {}; keys.forEach(function (k) { load[k] = 0; });
+  (items || []).forEach(function (it) {
+    const rp = regionParts(it.region);
+    let bucket = [], isReg = false;
+    if (rp.length) {
+      bucket = keys.filter(function (k) { return rp.some(function (r) { return regs[k].indexOf(r) >= 0; }); });
+      isReg = bucket.length > 0;
+      if (!bucket.length) {
+        if (!freeKeys.length) {
+          const raw = String(it.region || '').trim() || '—';
+          if (!badMap[raw]) { badMap[raw] = 0; badRegions.push(raw); }
+          badMap[raw]++;
+          return;
+        }
+        bucket = freeKeys;
+      }
+    } else {
+      if (!freeKeys.length) { noRegionRows++; return; }
+      bucket = freeKeys;
+    }
+    if (!bucket.length) return;
+    let pick = bucket[0];
+    bucket.forEach(function (k) { if (load[k] < load[pick]) pick = k; });
+    load[pick]++;
+    per[pick] = (per[pick] || 0) + 1;
+    if (isReg) { byRegion++; const rl = String(it.region || '').trim() || '—'; regionPer[rl] = (regionPer[rl] || 0) + 1; } else equal++;
+  });
+  const badList = badRegions.map(function (x) { return { region: x, rows: badMap[x] }; });
+  return { per: per, regionPer: regionPer, byRegion: byRegion, equal: equal, noRegionRows: noRegionRows,
+    badRegions: badList, reject: !!(badList.length || noRegionRows),
+    freeUsers: freeKeys.length, regionUsers: keys.length - freeKeys.length };
+}
 function pickPhoneCol(headers, body){
   const cands = [];
   headers.forEach(function (x, i) { if (PHONE_HINT.test(String(x))) cands.push(i); });
@@ -1852,6 +1928,16 @@ function extractCustomers(rows){
     }
     nameCol = best;
   }
+  /* عمود المنطقة: بالأولوية (المنطقة ← المحافظة ← المدينة ← الحي ← العنوان) */
+  let regionCol = -1;
+  if (headerRow) {
+    for (let oi = 0; oi < REGION_ORDER.length && regionCol < 0; oi++) {
+      for (let c = 0; c < headerRow.length; c++) {
+        if (c === phoneCol || c === nameCol) continue;
+        if (REGION_ORDER[oi].test(String(headerRow[c] || ''))) { regionCol = c; break; }
+      }
+    }
+  }
   /* عمود اليوزر: بالعنوان، وبعدين بمطابقة الأسماء المعروفة */
   if (headerRow) {
     const uh = headerRow.findIndex(function (x, i) { return i !== phoneCol && i !== nameCol && USER_HINT.test(String(x)); });
@@ -1871,10 +1957,12 @@ function extractCustomers(rows){
   const items = body.map(r => ({
     name: String((nameCol >= 0 ? r[nameCol] : '') || '').trim(),
     raw: String(r[phoneCol] == null ? '' : r[phoneCol]).trim(),
+    region: regionCol >= 0 ? String(r[regionCol] == null ? '' : r[regionCol]).trim() : '',
     owner: userCol >= 0 ? String(r[userCol] == null ? '' : r[userCol]).trim() : ''
   })).filter(x => x.raw !== '');
   const width = Math.max(1, headerRow ? headerRow.length : 0, maxN_(body, 0));
   const meta = {
+    regionHeader: (headerRow && regionCol >= 0) ? String(headerRow[regionCol] || '') : '',
     headers: headerRow ? Array.from({ length: width }, function (_, i) { return String(headerRow[i] == null ? '' : headerRow[i]); }) : null,
     rows: body.map(function (r) {
       const a = [];
@@ -1947,6 +2035,7 @@ function renderReport(rep){
 /* ===== التحليل ===== */
 function renderStats(){
   const all = visCust();
+  const _byReg = all.filter(byRegionFlag_).length;
   updateExportNote();
   const totalCalls = all.reduce((a, c) => a + c.calls.length, 0);
   const answeredCalls = all.reduce((a, c) => a + c.calls.filter(x => ANSWERED_SET.indexOf(x.result) >= 0).length, 0);
@@ -1969,7 +2058,9 @@ function renderStats(){
     ['', alreadysub, 'مشترك بالفعل'],
     ['teal', subscribed, 'تم الاشتراك'],
     ['', oldAns, 'رد (قديم)'],
-    ['red', bad, 'أرقام مرفوضة']
+    ['red', bad, 'أرقام مرفوضة'],
+    ['teal', _byReg, 'اتوزّع بالمنطقة'],
+    ['', Math.max(0, all.filter(c => c.valid).length - _byReg), 'اتوزّع بالتساوي']
   ];
   el('statCards').innerHTML = cards.map(([cls, v, l]) =>
     '<div class="stat ' + cls + '"><b>' + v + '</b><span>' + l + '</span></div>'
@@ -3087,7 +3178,7 @@ function hydrate(r){
         id: prev ? prev.id : uid(), name: row.name || '', raw: row.raw || row.phone, phone: ph.phone || fixPhone_(row.phone),
         valid: ph.valid, reason: ph.reason, status: normStatus_(row.status) || 'new',
         calls: (row.calls || []).map(function (x) { return (x && x.result) ? Object.assign({}, x, { result: normStatus_(x.result) }) : x; }),
-        comment: row.comment || '', _srvComment: row.comment || '',
+        comment: row.comment || '', _srvComment: row.comment || '', region: row.region || '',
         owner: uKey(row.user), ownerName: row.user || '', sheetName: row.sheet || ''
       };
     });
@@ -3158,7 +3249,11 @@ function srvCall(c, status, note){
   const s = getSession();
   if (!s || !s.t || !c || !c.phone) return;
   api({ action: 'call', t: s.t, phone: c.phone, sheet: (c.sheetName || ''), result: status || '', note: note || '', ts: nowIso(), comment: (c.comment || '') })
-    .then(function (r) { if (r && r.ok) { c._srvComment = c.comment || ''; } else if (r && r.err === 'auth') { clearSession(); authScreen('login'); } })
+    .then(function (r) {
+      if (r && r.ok) { c._srvComment = c.comment || ''; return; }
+      if (r && r.err === 'auth') { clearSession(); authScreen('login'); return; }
+      if (r && (r.err === 'ambig' || r.err === 'subexpired' || r.err === 'notfound')) { toast(srvErrAr_(r.err, r)); }
+    })
     .catch(function () { toast('النتيجة اتحفظت على الجهاز — مش اتزامنت مع السيرفر'); });
 }
 function distTargets_(){
@@ -3193,7 +3288,7 @@ async function pushUploadRows(items, meta){
   const s = getSession(); if (!s || !s.t) return;
   const mapRow = function (it) {
     const n = normalizePhone(it.raw);
-    return { name: it.name || '', phone: n.valid ? n.phone : String(it.raw || ''), raw: it.raw || '' };
+    return { name: it.name || '', phone: n.valid ? n.phone : String(it.raw || ''), raw: it.raw || '', region: String(it.region || '') };
   };
   const repOn = !!(el('repOn') && el('repOn').checked && isAdminRole());
   const allRows = items.map(mapRow);
@@ -3225,7 +3320,7 @@ async function pushUploadRows(items, meta){
         : ('الصفوف اللي ظاهرة دلوقتي على الجهاز: ' + toAr(have));
       const q = 'هيتمسح كل صفوف «' + u + '» — ' + cntTxt + '، وهيرجع يترفع ' + toAr(allRows.length) + ' صف مكانهم.\n\nمفيش رجوع بعد التأكيد. متأكد؟';
       if (!window.confirm(q)) return;
-      const rr = await api({ action: 'replace', t: s.t, user: u, name: nm, rows: allRows });
+      const rr = await api({ action: 'replace', t: s.t, user: u, name: nm, sheet: (bookName_(meta) || nm), rows: allRows });
       if (!rr || !rr.ok) { toast('الاستبدال فشل (' + ((rr && rr.err) || '?') + ')'); return; }
       toast('اتمسح ' + toAr(rr.removed) + ' صف واترفع ' + toAr(rr.added) + ' على ' + u);
       await syncPull();
@@ -3241,9 +3336,45 @@ async function pushUploadRows(items, meta){
     }
     const mode = (el('distMode') && el('distMode').value) || 'split';
     if (mode === 'split') {
+      const plan = planDistribution_(items, targets);
+      const regLines = Object.keys(plan.regionPer).map(function (rg) {
+        return '· ' + rg + ': ' + toAr(plan.regionPer[rg]) + ' عميل';
+      }).join('<br>');
+      const perLines = Object.keys(plan.per).map(function (k) {
+        return '· ' + k + ': ' + toAr(plan.per[k]) + ' عميل';
+      }).join('<br>');
+      const repBox = el('importReport');
+      if (plan.reject) {
+        const badTxt = (plan.badRegions || []).map(function (x) { return '· ' + esc(x.region) + ': ' + toAr(x.rows) + ' صف'; }).join('<br>');
+        if (repBox) repBox.innerHTML = '<div class="busy" style="display:block;border-color:#c0392b"><b style="color:#c0392b">الاستيراد هيترفض — مفيش أي صف هيتكتب</b>' +
+          '<div style="margin-top:8px;line-height:1.9">' +
+          (badTxt ? '<div><b>مناطق مفيش يوزر ليها:</b><div class="hint">' + badTxt + '</div></div>' : '') +
+          (plan.noRegionRows ? '<div><b>صفوف من غير منطقة: ' + toAr(plan.noRegionRows) + '</b><div class="hint">ومفيش يوزر من غير منطقة ياخدهم</div></div>' : '') +
+          '<div class="hint" style="margin-top:6px">حدّد المنطقة لليوزرز من «الإعدادات»، أو ضيف يوزر من غير منطقة، وبعدها ارفع تاني.</div>' +
+          '</div></div>';
+        toast('الاستيراد هيترفض — شوف التفاصيل في التقرير');
+        return;
+      }
+      if (repBox) repBox.innerHTML = '<div class="busy" style="display:block"><b>هيتوزّع إزاي؟</b>' +
+        '<div style="margin-top:8px;line-height:1.9">' +
+        (plan.byRegion ? '<div><b>بالمنطقة: ' + toAr(plan.byRegion) + '</b>' + (regLines ? '<div class="hint">' + regLines + '</div>' : '') + '</div>' : '') +
+        '<div><b>بالتساوي: ' + toAr(plan.equal) + '</b>' + (plan.regionUsers && !plan.freeUsers ? '<div class="hint">مفيش يوزر من غير منطقة — اللي من غير منطقة اتقسم على الكل</div>' : '') + '</div>' +
+        (meta && !meta.regionHeader ? '<div class="hint" style="margin-top:6px">مفيش عمود منطقة في الشيت ده — التوزيع بالتساوي</div>' : '') +
+        '<div class="hint" style="margin-top:6px">على اليوزرز:<div>' + perLines + '</div></div>' +
+        '</div></div>';
       const r = await api({ action: 'distribute', t: s.t, users: targets, name: bookName_(meta) || '', rows: allRows });
-      if (!r || !r.ok) { toast('التوزيع فشل (' + ((r && r.err) || '?') + ')'); return; }
-      toast('اتوزّع ' + toAr(r.added) + ' رقم على ' + toAr(r.users) + ' يوزر' + (r.dups ? ' — مكرر ' + toAr(r.dups) : ''));
+      if (!r || !r.ok) {
+        const msg = srvErrAr_((r && r.err) || '?', r);
+        if (repBox) repBox.innerHTML = '<div class="busy" style="display:block;border-color:#c0392b"><b style="color:#c0392b">التوزيع اترفض</b><div style="margin-top:8px;line-height:1.9">' + esc(msg) + '</div></div>';
+        toast(msg);
+        return;
+      }
+      const actualPer = Object.keys(r.per || {}).map(function (k) { return k + ': ' + toAr(r.per[k]); }).join(' · ');
+      toast('اتوزّع ' + toAr(r.added) + ' رقم — بالمنطقة ' + toAr(r.byRegion || 0) + ' وبالتساوي ' + toAr(r.equal || 0) + (r.dups ? ' — مكرر ' + toAr(r.dups) : ''));
+      if (repBox) repBox.innerHTML = '<div class="report" style="display:block"><div><b>' + toAr(r.added) + '</b><span>اتوزّعوا</span></div>' +
+        '<div><b>' + toAr(r.byRegion || 0) + '</b><span>بالمنطقة</span></div>' +
+        '<div><b>' + toAr(r.equal || 0) + '</b><span>بالتساوي</span></div></div>' +
+        (actualPer ? '<div class="hint" style="margin-top:8px">' + esc(actualPer) + '</div>' : '');
       await syncPull();
       return;
     }
@@ -3453,7 +3584,8 @@ function renderTeam(){
     const mine = all.filter(function (c) { return c.owner === k; });
     const cl = mine.reduce(function (a, c) { return a + (c.calls || []).length; }, 0);
     const isAdmin = u.role === 'admin';
-    return '<div class="urow"><div class="umain"><b>' + esc(u.name || u.u) + (isAdmin ? ' · أدمن' : '') + '</b><span>' + esc(u.u) + ' · ' + mine.length + ' عميل · ' + cl + ' مكالمة · ' + (u.claimed ? 'باسورد متسجل' : 'لسه مادخلش') + '</span></div>' +
+    return '<div class="urow"><div class="umain"><b>' + esc(u.name || u.u) + (isAdmin ? ' · أدمن' : '') + '</b><span>' + esc(u.u) + ' · ' + (u.region ? ('المنطقة: ' + esc(u.region) + ' · ') : 'من غير منطقة · ') + mine.length + ' عميل · ' + cl + ' مكالمة · ' + (u.claimed ? 'باسورد متسجل' : 'لسه مادخلش') + '</span></div>' +
+      '<button class="btn ghost sm" data-region="' + esc(u.u) + '">المنطقة</button>' +
       '<button class="btn ghost sm" data-rename="' + esc(u.u) + '">تعديل الاسم</button>' +
       '<button class="btn ghost sm" data-exportuser="' + esc(u.u) + '">نزّل شيته</button>' +
       '<button class="btn ghost sm" data-roleuser="' + esc(u.u) + '">' + (isAdmin ? 'خليه يوزر' : 'خليه أدمن') + '</button>' +
@@ -3463,6 +3595,7 @@ function renderTeam(){
   const orphans = all.filter(function (c) { return !c.owner; }).length;
   renderCompare();
   el('teamUsers').innerHTML = (rows || '<div class="empty" style="padding:16px 0">مفيش يوزرز لسه — ضيف يوزر من تحت.</div>') +
+    '<div class="hint" style="margin:10px 0 4px">المنطقة بتحدد مين ياخد عميل الشيت. تغيير منطقة يوزر بيسري على الاستيراد الجاي بس — العملاء اللي اتوزّعوا قبل كده بيفضلوا على مالكهم الحالي.</div>' +
     (orphans ? '<div class="urow"><div class="umain"><b>بدون يوزر</b><span>' + orphans + ' عميل مش متسجل باسم حد</span></div></div>' : '');
   refreshUploadUsers();
 }
@@ -3632,13 +3765,29 @@ function bindAdminExtras(){
     const x = e.target.closest('[data-exportuser]');
     if (x) { e.preventDefault(); exportCombined(x.dataset.exportuser); return; }
     const rn = e.target.closest('[data-rename]');
-    if (rn) { e.preventDefault(); renameUser(rn.dataset.rename); }
+    if (rn) { e.preventDefault(); renameUser(rn.dataset.rename); return; }
+    const rg = e.target.closest('[data-region]');
+    if (rg) { e.preventDefault(); setRegionFor(rg.dataset.region); }
   });
   refreshUploadUsers();
 }
 
+async function setRegionFor(u){
+  const cur = userRegion_(u);
+  const v = window.prompt('منطقة «' + u + '» — اكتب منطقة واحدة أو أكتر بفاصلة (مثال: المنصورة، طنطا).\nلو سيبتها فاضية، الشغل اللي من غير منطقة هيتقسم عليها.', cur || '');
+  if (v === null) return;
+  const s = getSession(); if (!s || !s.t) return;
+  try {
+    const r = await api({ action: 'setregion', t: s.t, target: u, region: String(v).trim() });
+    if (!r || !r.ok) { toast('مقدرتش أحفظ المنطقة: ' + srvErrAr_((r && r.err) || '?')); return; }
+    const row = (window.SRV_USERS || []).find(function (x) { return uKey(x.u) === uKey(u); });
+    if (row) row.region = r.region || '';
+    toast('المنطقة اتحفظت: ' + (r.region || 'من غير منطقة'));
+    renderTeam();
+  } catch (e) { toast('مقدرتش أحفظ المنطقة — مفيش نت'); }
+}
+
 /* ===== التشغيل ===== */
-el('authForm').addEventListener('submit', authSubmit);
 el('btnLogout').addEventListener('click', function () { logout(false); });
 (async function start(){
   const sess = getSession();
