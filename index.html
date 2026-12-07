@@ -1542,6 +1542,10 @@ function debounceSave(){
   saveTimer = setTimeout(function () { saveTimer = null; saveState(); renderAll(); }, 350);
 }
 function recordCall(id, status, noteText){
+  if (subExpired()) {
+    toast('الاشتراك انتهى — مش هينفع أسجّل نتيجة مكالمة. النتيجة مش هتتحفظ ولا هتوصل للسيرفر. جدّد الاشتراك وارجع كمّل.');
+    return null;
+  }
   const c = getCustomer(id); if (!c) return null;
   const note = String(noteText == null ? (c.draftNote || '') : noteText).trim();
   c.calls.push({ t: nowIso(), result: status, note: note });
@@ -1555,6 +1559,10 @@ function recordCall(id, status, noteText){
   return c;
 }
 function saveCall(){
+  if (subExpired()) {
+    toast('الاشتراك انتهى — مش هينفع أسجّل نتيجة مكالمة. جدّد الاشتراك الأول.');
+    return;
+  }
   const c = getCustomer(ui.sheetId); if (!c) return;
   const noteEl = el('noteBox'), comEl = el('commentBox');
   const note = (noteEl ? noteEl.value : '').trim();
