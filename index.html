@@ -494,7 +494,7 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
         <div id="repWrap" hidden style="margin-top:14px;border-top:1px dashed #e3ded9;padding-top:12px">
           <label style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;cursor:pointer">
             <input type="checkbox" id="repOn" style="width:20px;height:20px">
-            <span>امسح شيتي وارفع من جديد</span>
+            <span>امسح كل صفوف اليوزر وارفع من جديد</span>
           </label>
           <p class="hint" id="repHint" style="margin:8px 0 0">بيتمسح شيت اليوزر المختار بالكامل ويترفع الملف الجديد مكانه. الافتراضي إن الرفع بيضيف بس ومش بيمسح حاجة.</p>
         </div>
@@ -2536,9 +2536,17 @@ function boot(){
   const h = (location.hash || '').replace('#', '');
   if (['list', 'import', 'stats', 'settings'].indexOf(h) >= 0) showView(h);
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js?v=5', { updateViaCache: 'none' })
+    try { localStorage.removeItem('mq_reloaded_v6'); } catch (e) {}
+    navigator.serviceWorker.register('sw.js?v=6', { updateViaCache: 'none' })
       .then(function (r) { if (r && r.update) r.update(); })
       .catch(function () {});
+    if (!window.__mqSWBound) {
+      window.__mqSWBound = true;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        try { if (sessionStorage.getItem('mq_reloaded_v6') === '1') return; sessionStorage.setItem('mq_reloaded_v6', '1'); } catch (e) {}
+        location.reload();
+      });
+    }
   }
 }
 window.mqBoot = boot;
@@ -3024,7 +3032,7 @@ function srvCall(c, status, note){
   if (subExpired()) return;
   const s = getSession();
   if (!s || !s.t || !c || !c.phone) return;
-  api({ action: 'call', t: s.t, phone: c.phone, result: status || '', note: note || '', ts: nowIso(), comment: (c.comment || '') })
+  api({ action: 'call', t: s.t, phone: c.phone, sheet: (c.sheetName || ''), result: status || '', note: note || '', ts: nowIso(), comment: (c.comment || '') })
     .then(function (r) { if (r && r.ok) { c._srvComment = c.comment || ''; } else if (r && r.err === 'auth') { clearSession(); authScreen('login'); } })
     .catch(function () { toast('النتيجة اتحفظت على الجهاز — مش اتزامنت مع السيرفر'); });
 }
@@ -3066,11 +3074,16 @@ async function pushUploadRows(items, meta){
   const allRows = items.map(mapRow);
   try {
     if (repOn) {
-      if (targets.length !== 1) { toast('«امسح شيتي وارفع من جديد» بيتم ليوزر واحد بس — اختار يوزر واحد أو اقفل الخيار'); return; }
+      if (targets.length !== 1) { toast('«امسح كل صفوف اليوزر» بيتم ليوزر واحد بس — اختار يوزر واحد أو اقفل الخيار'); return; }
       const u = targets[0];
       const have = (state.customers || []).filter(function (c) { return c.owner === uKey(u); }).length;
       const nm = bookName_(meta) || u;
-      const q = 'هيتمسح شيت «' + u + '» بالكامل: ' + toAr(have) + ' صف موجود، وهيرجع يترفع ' + toAr(allRows.length) + ' صف مكانهم.\n\nمفيش رجوع بعد التأكيد. متأكد؟';
+      let info = null;
+      try { info = await api({ action: 'usercount', t: s.t, user: u }); } catch (e) {}
+      const cntTxt = (info && info.ok)
+        ? ('كل صفوف «' + u + '» على السيرفر: ' + toAr(info.rows) + ' صف في ' + toAr(info.sheets) + ' شيت' + ((info.names && info.names.length) ? ' (' + info.names.slice(0, 6).join(' · ') + ')' : ''))
+        : ('الصفوف اللي ظاهرة دلوقتي على الجهاز: ' + toAr(have));
+      const q = 'هيتمسح كل صفوف «' + u + '» — ' + cntTxt + '، وهيرجع يترفع ' + toAr(allRows.length) + ' صف مكانهم.\n\nمفيش رجوع بعد التأكيد. متأكد؟';
       if (!window.confirm(q)) return;
       const rr = await api({ action: 'replace', t: s.t, user: u, name: nm, rows: allRows });
       if (!rr || !rr.ok) { toast('الاستبدال فشل (' + ((rr && rr.err) || '?') + ')'); return; }
