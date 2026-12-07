@@ -879,6 +879,7 @@ async function wipeBookServer_(book){
 }
 async function deleteBook(id){
   if (!isAdminRole()) return;
+  if (subBlock()) return;
   const b = lib.books.find(function (x) { return x.id === id; });
   if (!b) return;
   const n = (b.customers || []).length;
@@ -894,6 +895,7 @@ async function deleteBook(id){
   toast('اتمسح الشيت — ' + toAr(r.rows) + ' صف اتشال من السيرفر');
 }
 async function wipeAll(){
+  if (subBlock()) return;
   if (!isAdminRole()) return;
   const books = lib.books.slice();
   if (!confirm('هتمسح كل الشيتات (' + books.length + ') وكل نتايج المكالمات من الجهاز ومن السيرفر. متأكد؟')) return;
@@ -3728,6 +3730,7 @@ async function addUserClick(){
   } catch (e) { showErr('مفيش نت — جرّب تاني.'); }
 }
 async function renameUser(name){
+  if (subBlock()) return;
   const u = (window.SRV_USERS || []).filter(function (x) { return uKey(x.u) === uKey(name); })[0];
   const cur = (u && u.name) ? u.name : '';
   const v = prompt('اسم الشخص لـ «' + name + '» (هيظهر في «أهلاً …»)', cur);
@@ -3743,6 +3746,7 @@ async function renameUser(name){
   } catch (e) { toast('مفيش نت'); }
 }
 async function resetPwClick(name){
+  if (subBlock()) return;
   if (!confirm('إعادة تعيين باسورد «' + name + '»؟ بياناته وشيته وتاريخه بتفضل زي ما هي. أول ما يدخل هيكتب باسورد جديد بنفسه — انت مش هتشوفه.')) return;
   const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
   try {
@@ -3753,6 +3757,7 @@ async function resetPwClick(name){
   } catch (e) { toast('مفيش نت'); }
 }
 async function toggleRole(name){
+  if (subBlock()) return;
   const u = window.SRV_USERS.filter(function (x) { return uKey(x.u) === uKey(name); })[0];
   if (!u) return;
   const to = u.role === 'admin' ? 'user' : 'admin';
@@ -3766,6 +3771,7 @@ async function toggleRole(name){
   } catch (e) { toast('مفيش نت'); }
 }
 async function delUserClick(name){
+  if (subBlock()) return;
   const s = getSession(); if (!s || !s.t) return toast('سجّل دخول تاني');
   const u = (window.SRV_USERS || []).filter(function (x) { return uKey(x.u) === uKey(name); })[0] || {};
   const isAdm = u.role === 'admin';
@@ -3821,6 +3827,7 @@ document.addEventListener('change', function (e) {
 });
 
 async function setRegionFor(u){
+  if (subBlock()) return;
   const cur = userRegion_(u);
   const v = window.prompt('منطقة «' + u + '» — اكتب منطقة واحدة أو أكتر بفاصلة (مثال: المنصورة، طنطا).\nلو سيبتها فاضية، الشغل اللي من غير منطقة هيتقسم عليها.', cur || '');
   if (v === null) return;
