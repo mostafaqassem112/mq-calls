@@ -855,11 +855,24 @@ async function chooseTarget(name, skipAsk){
   return null;
 }
 
-function switchBook(id){
+async function switchBook(id){
   const b = lib.books.find(function (x) { return x.id === id; });
   if (!b) return;
   lib.active = id; state = b; origBuf = null; ui.filter = 'new'; ui.q = '';
   saveState(); renderAll(); renderSettings();
+  /* الكتاب فاضي على الجهاز بس السيرفر بيقول فيه صفوف؟ بنجيب صفوفه قبل ما نقول «مفيش عملاء». */
+  try {
+    if (!(b.customers || []).length && Number(b.count || 0) > 0) {
+      const s = getSession();
+      if (s && s.t && b.owner) {
+        toast('بجيب صفوف الشيت من السيرفر...');
+        await syncPull();
+        const again = (lib.books || []).find(function (x) { return uKey(x.owner || '') === uKey(b.owner) && String(x.name) === String(b.name); });
+        if (again) { lib.active = again.id; state = again; }
+        saveState(); renderAll(); renderSettings();
+      }
+    }
+  } catch (e) {}
 }
 async function wipeBookServer_(book){
   /* الحذف مربوط بصاحب الشيت واسم شيتُه بالظبط — مش بأسماء المالكين اللي في الذاكرة.
@@ -1677,7 +1690,7 @@ function showView(v){
 
   window.scrollTo(0, 0);
 }
-function renderAll(){ renderBooks(); renderChips(); renderList(); renderSettings(); if (ui.view === 'stats') renderStats(); if (ui.view === 'team') renderTeam(); }
+function renderAll(){ if (!state) state = emptyBook(); renderBooks(); renderChips(); renderList(); renderSettings(); if (ui.view === 'stats') renderStats(); if (ui.view === 'team') renderTeam(); }
 
 /* ===== قراءة الملفات ===== */
 function decodeEntities(s){
@@ -3224,6 +3237,7 @@ async function syncPull(){
 
 function fixPhone_(p){ var v=String(p==null?'':p).trim().replace(/[^0-9]/g,''); if(/^1[0125][0-9]{8}$/.test(v)) v='0'+v; return v; }
 function hydrate(r){
+  if (!state) state = emptyBook();
   window.SRV_USERS = r.users || [];
   USERS.users = {};
   window.SRV_USERS.forEach(function (u) { USERS.users[uKey(u.u)] = { u: u.u, role: u.role }; });
@@ -3280,7 +3294,12 @@ function hydrate(r){
       const pb = prevBooks.find(function (b) { return b && String(b.name) === String(m.sheet) && (uKey(b.owner || '') === uKey(m.user) || !b.owner); });
       const isActive = (m === am);
       return { v: 1, id: (pb && pb.id) || uid(), name: String(m.sheet || 'الشيت'), owner: uKey(m.user), ownerName: m.user || '',
-        at: nowIso(), customers: isActive ? buildCust(rowsAll.filter(function (r) { return uKey(r.user) === uKey(m.user) && String(r.sheet || '') === String(m.sheet || ''); })) : ((pb && pb.customers) || []), count: Number(m.count || 0), upd: String(m.upd || ''),
+        at: nowIso(), customers: (function () {
+          const rs = rowsAll.filter(function (r) { return uKey(r.user) === uKey(m.user) && String(r.sheet || '') === String(m.sheet || ''); });
+          /* كل كتاب بيتبني من صفوف السيرفر بتاعته — مش المفتوح بس. قبل كده الكتب التانية كانت بتفضل
+             على نسخة الجهاز، فلما الصفوف تتكتب من جديد كانت بتظهر فاضية عند التبديل. */
+          return rs.length ? buildCust(rs) : ((pb && pb.customers) || []);
+        })(), count: Number(m.count || 0), upd: String(m.upd || ''),
         sheet: (pb && pb.sheet) || null, createdAt: (pb && pb.createdAt) || nowIso() };
     });
     const ab = lib.books[srvMeta.indexOf(am)] || lib.books[0] || emptyBook();
