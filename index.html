@@ -541,7 +541,7 @@ html[data-dev="desktop"] .empty{padding:34px 22px}
       <div class="list" id="summaryList"></div>
       <div class="sheet-actions"><button class="btn primary wide" id="btnExportXlsx">نزّل الشيت بالكومنت (XLSX)</button></div>
       <div class="about" id="exportNote" hidden style="margin-top:8px"></div>
-      <div class="about" style="margin-top:8px">ده نفس ملف الإكسل اللي اترفع: كل الصفحات زي ما هي، بنفس الصفوف والصيغ والتنسيق، وزيادة عمود واحد في الآخر: كومنت، في كل صفحة فيها أرقام عملاء. الصفحات اللي مش بيانات (ملخص أو تعليمات أو فاضية) بتفضل زي ما هي. الحالة وتاريخ آخر مكالمة بيفضلوا جوه التطبيق.</div>
+      <div class="about" style="margin-top:8px">ده نفس ملف الإكسل اللي اترفع: كل الصفحات زي ما هي، بنفس الصفوف والصيغ والتنسيق، وزيادة ٤ أعمدة في الآخر: كومنت، نتيجة آخر مكالمة، عدد المكالمات، تاريخ آخر مكالمة — في كل صفحة فيها أرقام عملاء. الصفحات اللي مش بيانات (ملخص أو تعليمات أو فاضية) بتفضل زي ما هي. الحالة وتاريخ آخر مكالمة بيفضلوا جوه التطبيق.</div>
       <div class="sheet-actions"><button class="btn ghost wide" id="btnExportCsv">نزّل CSV — ملف مختلف، مش نفس الشيت</button></div>
     </div>
     <div class="stack">
@@ -2283,7 +2283,7 @@ async function exportXlsx() {
     for (const n of Object.keys(entries)) { const en = entries[n]; files.push({ name: n, data: en.data, method: en.method, crc: en.crc, usize: en.usize }); }
     const zipBytes = buildZip(files);
     downloadBlob(nameOfSheet_() + '.xlsx', new Blob([zipBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    toast('اتنزل الشيت (' + sheetPaths.length + ' صفحة: ' + matched + ' صف متطابق، ' + skipped + ' صفحة مش بيانات زي ما هي)');
+    toast('الملف جاهز — اتنزل ' + nameOfSheet_() + '.xlsx (' + sheetPaths.length + ' صفحة، ' + matched + ' صف بيانات)');
   } catch (e) {
     toast('التصدير فشل: ' + e.message);
   }
