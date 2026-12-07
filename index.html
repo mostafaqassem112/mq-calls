@@ -197,7 +197,7 @@ textarea:focus{border-color:var(--teal);background:#fff}
   .tabs{max-width:900px;margin:0 auto;border:1px solid var(--hair);border-radius:16px 16px 0 0;inset-inline:0;left:50%;transform:translateX(-50%)}
   .stats{grid-template-columns:repeat(3,1fr)}
 }
-.busy{display:flex;align-items:center;gap:12px;padding:16px;margin-top:12px;background:#eef6f3;border-radius:14px}.spin{width:22px;height:22px;border:3px solid #cfe3dc;border-top-color:#2f7d6d;border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.busy{display:flex;align-items:center;gap:12px;padding:16px;margin-top:12px;background:#eef6f3;border-radius:14px;flex-wrap:wrap}.pbar{flex:1 1 160px;min-width:120px;height:10px;background:#d8e8e2;border-radius:999px;overflow:hidden}.pbar>i{display:block;height:100%;width:0;background:#2f7d6d;border-radius:999px;transition:width .25s ease}.pnum{font-variant-numeric:tabular-nums;color:#2f7d6d;font-weight:700}.spin{width:22px;height:22px;border:3px solid #cfe3dc;border-top-color:#2f7d6d;border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .btabs{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 4px;-webkit-overflow-scrolling:touch}
 .btab{flex:0 0 auto;border:1px solid #d7ddd9;background:#fff;border-radius:12px;padding:9px 14px;font:inherit;font-weight:700;color:#3a4540;display:flex;gap:8px;align-items:center;min-height:44px}
 .btab small{background:#eef2ef;border-radius:8px;padding:1px 7px;font-size:12px}
@@ -940,15 +940,53 @@ function renderBooks(){
     '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(a.name) + '</bdi> · ' + toAr(n) + (n === 1 ? ' عميل' : (n >= 3 && n <= 10 ? ' عملاء' : ' عميل')) + ' · اتحمّل ' + esc(toAr(fmtDate(a.at))) + '</div>' +
     (isAdminRole() ? '<button class="bdel" data-delbook="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg> امسح الشيت ده</button>' : '') + '</div>';
 }
-function setBusy(msg){
-  el('importReport').innerHTML = '<div class="busy"><span class="spin"></span><b>' + esc(msg) + '</b></div>';
+function setBusy(msg, pct){
+  const has = (pct != null && !isNaN(pct));
+  const p = has ? Math.max(0, Math.min(100, Math.round(pct))) : 0;
+  el('importReport').innerHTML = '<div class="busy"><span class="spin"></span><b>' + esc(msg) + '</b>'
+    + (has ? '<div class="pbar"><i style="width:' + p + '%"></i></div><span class="pnum">' + toAr(p) + '٪</span>' : '')
+    + '</div>';
+}
+function maxN_(arr, base){
+  let m = (base == null ? 0 : base);
+  if (arr) for (let i = 0; i < arr.length; i++) { const v = arr[i] ? arr[i].length : 0; if (v > m) m = v; }
+  return m;
+}
+function importWarn(msg){
+  const box = el('importReport');
+  if (box) box.innerHTML = '<div class="warn" style="margin:12px 0 0">' + esc(msg) + '</div>';
+  toast(msg);
+}
+function srvErrAr_(e){
+  const m = String(e || '');
+  if (/above the limit|number of cells/i.test(m)) return 'الشيت عدّى سعة التخزين على السيرفر — امسح شيت قديم أو قسّم الشيت';
+  if (/too large|payload|size/i.test(m)) return 'الملف كبير على الرفع — قسّمه وارفع جزء جزء';
+  if (/auth|notenant|sub/i.test(m)) return 'الجلسة انتهت — سجّل دخول تاني';
+  return m || 'مش معروف';
+}
+async function capInfo_(s){
+  try { const c = await api({ action: 'cap', t: s.t }); return (c && c.ok) ? c : null; } catch (e) { return null; }
+}
+async function pushChunks_(s, user, name, rows, onPct){
+  const CH = 2000;
+  let added = 0, dups = 0;
+  for (let i = 0; i < rows.length; i += CH) {
+    const part = rows.slice(i, i + CH);
+    const r = await api({ action: 'push', t: s.t, user: user, name: name, rows: part });
+    if (!r || !r.ok) return { ok: false, err: (r && r.err) || '?', rows: added, dups: dups };
+    added += (r.rows || 0); dups += (r.dups || 0);
+    if (onPct) onPct(Math.round((i + part.length) / rows.length * 100));
+  }
+  return { ok: true, rows: added, dups: dups };
 }
 function friendlyReadError(err, name){
   const m = String((err && err.message) || err);
   if (/\.xls$/i.test(name)) return 'الملف ده .xls قديم. افتحه في إكسل واحفظه كـ .xlsx أو CSV وارفعه تاني.';
   if (/مش ملف إكسل|zip|end of central/i.test(m)) return 'الملف ده مش xlsx سليم (يمكن تالف أو اتغيّر امتداده). افتحه في إكسل واحفظه تاني كـ .xlsx أو CSV.';
-  if (/memory|allocation|Invalid string length|array buffer/i.test(m)) return 'الملف تقيل أوي على الموبايل. احفظ منه نسخة فيها الصفوف اللي فيها أرقام بس (من غير الصفوف الفاضية) أو CSV وارفعها.';
-  return 'مقدرتش أقرا الملف (' + m + '). جرّب تحفظه CSV من إكسل وترفعه تاني.';
+  if (/call stack|maximum call/i.test(m)) return 'الملف فيه صفوف أكتر من اللي المتصفح يقدر يقراها مرة واحدة. قسّمه نصين وارفع كل نص لوحده، أو امسح الصفوف اللي مش محتاجها وارفع الباقي.';
+  if (/memory|allocation|Invalid string length|array buffer/i.test(m)) return 'الملف تقيل أوي على الموبايل. احفظ منه نسخة فيها الصفوف اللي فيها أرقام بس (من غير الصفوف الفاضية) وارفعها.';
+  if (/\.(csv|txt|tsv)$/i.test(name)) return 'مقدرتش أقرا الملف. لو فيه أكتر من ١٠٠ ألف صف قسّمه لأجزاء وارفع كل جزء لوحده.';
+  return 'مقدرتش أقرا الملف (' + m + '). جرّب تحفظه .xlsx أو CSV من إكسل وترفعه تاني.';
 }
 
 const STATUS = {
@@ -1091,8 +1129,15 @@ function saveState(){
       } catch (e2) {}
     }
     store.ok = false;
+    const quota = /quota|QuotaExceeded|exceeded the quota/i.test(String((e && (e.name || e.message)) || e));
+    store.quota = quota;
     const w = document.getElementById('storageWarn');
-    if (w) w.hidden = false;
+    if (w) {
+      w.hidden = false;
+      w.textContent = quota
+        ? 'مساحة التخزين على الجهاز امتلت — الشيت ده أكبر من إنه يتحفظ محليًا. اللي اترفع للسيرفر محفوظ، بس أي تعديل جديد مش هيتحفظ لو قفلت الصفحة قبل ما يتزامن.'
+        : 'المتصفح مانع الحفظ المحلي (وضع خاص أو إعدادات الخصوصية)، فأي شغل هيتلغى أول ما تقفل الصفحة. افتح اللينك في نافذة عادية من كروم.';
+    }
   }
 }
 function uid(){ return 'c' + Math.random().toString(36).slice(2, 9); }
@@ -1763,7 +1808,7 @@ function extractCustomers(rows){
   const body = headerRow ? rows.slice(1) : rows;
   if (headerRow) phoneCol = pickPhoneCol(first, body);
   if (phoneCol < 0) {
-    const width = Math.max.apply(null, body.map(r => r.length).concat([1]));
+    const width = maxN_(body, 1);
     let best = 0, bestScore = -1;
     for (let c = 0; c < width; c++) {
       let s = 0;
@@ -1773,7 +1818,7 @@ function extractCustomers(rows){
     phoneCol = best;
   }
   if (nameCol < 0) {
-    const width = Math.max.apply(null, body.map(r => r.length).concat([1]));
+    const width = maxN_(body, 1);
     let best = -1, bestScore = 0;
     for (let c = 0; c < width; c++) {
       if (c === phoneCol) continue;
@@ -1789,7 +1834,7 @@ function extractCustomers(rows){
     if (uh >= 0) userCol = uh;
   }
   if (userCol < 0) {
-    const width = Math.max.apply(null, body.map(r => r.length).concat([1]));
+    const width = maxN_(body, 1);
     let best = -1, bestScore = 0;
     for (let c = 0; c < width; c++) {
       if (c === phoneCol) continue;
@@ -1804,7 +1849,7 @@ function extractCustomers(rows){
     raw: String(r[phoneCol] == null ? '' : r[phoneCol]).trim(),
     owner: userCol >= 0 ? String(r[userCol] == null ? '' : r[userCol]).trim() : ''
   })).filter(x => x.raw !== '');
-  const width = Math.max.apply(null, [1, headerRow ? headerRow.length : 0].concat(body.map(r => r.length)));
+  const width = Math.max(1, headerRow ? headerRow.length : 0, maxN_(body, 0));
   const meta = {
     headers: headerRow ? Array.from({ length: width }, function (_, i) { return String(headerRow[i] == null ? '' : headerRow[i]); }) : null,
     rows: body.map(function (r) {
@@ -1965,7 +2010,7 @@ function exportCsv(){
   state.customers.forEach(function (c) { if (c.phone && !byPhone[c.phone]) byPhone[c.phone] = c; });
   let headers, rows;
   if (sh && sh.rows && sh.rows.length) {
-    const width = sh.width || Math.max.apply(null, [1].concat(sh.rows.map(function (r) { return r.length; })));
+    const width = sh.width || maxN_(sh.rows, 1);
     headers = sh.headers ? sh.headers.slice(0, width) : [];
     for (let i = headers.length; i < width; i++) headers.push('عمود ' + (i + 1));
     rows = sh.rows.map(function (r) { const a = r.slice(0, width); while (a.length < width) a.push(''); return a; });
@@ -2108,7 +2153,7 @@ function detectGridColumns(grid) {
   let phoneCol = hasHeader ? pickPhoneCol(first, body) : -1;
   let nameCol = hasHeader ? pickNameCol(first) : -1;
   if (phoneCol < 0) {
-    const width = Math.max.apply(null, [1].concat(body.map(function (r) { return r.length; })));
+    const width = maxN_(body, 1);
     let best = 0, bestScore = -1;
     for (let c = 0; c < width; c++) {
       let sc = 0;
@@ -2118,7 +2163,7 @@ function detectGridColumns(grid) {
     phoneCol = best;
   }
   if (nameCol < 0) {
-    const width = Math.max.apply(null, [1].concat(body.map(function (r) { return r.length; })));
+    const width = maxN_(body, 1);
     let best = -1, bestScore = 0;
     for (let c = 0; c < width; c++) {
       if (c === phoneCol) continue;
@@ -3123,6 +3168,21 @@ async function pushUploadRows(items, meta){
   };
   const repOn = !!(el('repOn') && el('repOn').checked && isAdminRole());
   const allRows = items.map(mapRow);
+  /* ٣٧: فحص السقف قبل الرفع */
+  try {
+    const cap = await capInfo_(s);
+    if (cap && cap.freeRows != null) {
+      let free = Number(cap.freeRows) || 0;
+      if (repOn && targets.length === 1) {
+        const own = (state.customers || []).filter(function (c) { return c.owner === uKey(targets[0]); }).length;
+        free += own;
+      }
+      if (allRows.length > free) {
+        importWarn('الشيت ده هيعدّي سعة التخزين — عندك مساحة لـ' + toAr(Math.max(0, free)) + ' صف زيادة بس، والملف فيه ' + toAr(allRows.length) + ' صف. قسّمه لأجزاء وارفع كل جزء لوحده.');
+        return;
+      }
+    }
+  } catch (e) {}
   try {
     if (repOn) {
       if (targets.length !== 1) { toast('«امسح كل صفوف اليوزر» بيتم ليوزر واحد بس — اختار يوزر واحد أو اقفل الخيار'); return; }
@@ -3143,8 +3203,9 @@ async function pushUploadRows(items, meta){
       return;
     }
     if (targets.length === 1) {
-      const r = await api({ action: 'push', t: s.t, user: targets[0], name: bookName_(meta) || targets[0], rows: allRows });
-      if (!r.ok) { toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل (' + (r.err || '?') + ')'); return; }
+      setBusy('برفع للسيرفر... ' + toAr(allRows.length) + ' صف', 0);
+      const r = await pushChunks_(s, targets[0], bookName_(meta) || targets[0], allRows, function (p) { setBusy('برفع للسيرفر... ' + toAr(allRows.length) + ' صف', p); });
+      if (!r.ok) { toast('الشيت اتحفظ على الجهاز — الرفع للسيرفر فشل: ' + srvErrAr_(r.err)); return; }
       toast('اترفع ' + toAr(r.rows) + ' صف على حساب ' + targets[0] + (r.dups ? ' — مكرر ' + toAr(r.dups) : ''));
       await syncPull();
       return;
@@ -3159,8 +3220,9 @@ async function pushUploadRows(items, meta){
     }
     let okN = 0, failN = 0, total = 0;
     for (let i = 0; i < targets.length; i++) {
-      const r = await api({ action: 'push', t: s.t, user: targets[i], name: bookName_(meta) || targets[i], rows: allRows });
-      if (r && r.ok) { okN++; total += allRows.length; } else failN++;
+      setBusy('برفع لـ ' + toAr(targets.length) + ' يوزر... (' + toAr(i + 1) + '/' + toAr(targets.length) + ')', Math.round(i / targets.length * 100));
+      const r = await pushChunks_(s, targets[i], bookName_(meta) || targets[i], allRows, null);
+      if (r && r.ok) { okN++; total += r.rows || 0; } else failN++;
     }
     toast('اتوزّع ' + toAr(total) + ' رقم على ' + toAr(okN) + ' يوزر' + (failN ? ' — فشل ' + toAr(failN) : ''));
     await syncPull();
