@@ -3033,7 +3033,7 @@ function hydrate(r){
   const out = state.customers;
   if (!state.sheet || !state.sheet.headers || !state.sheet.headers.length) {
     if (out.length) {
-      const nm0 = ((srcRows || [])[0] || {}).sheet || 'الشيت';
+      const nm0 = String((state.customers[0] && state.customers[0].sheetName) || state.name || 'الشيت');
       state.sheet = { name: nm0, headers: ['الاسم', 'الرقم', 'الحالة', 'الملاحظات'],
         rows: out.map(function (c) {
           const meta = STATUS[c.status] ? STATUS[c.status].label : (c.status || '');
