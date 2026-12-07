@@ -935,7 +935,7 @@ function renderBooks(){
   }
   const tabs = lib.books.map(function (b) {
     const cnt = (b.count != null && b.id !== lib.active) ? b.count : ((isAdminRole()) ? b.customers.length : b.customers.filter(function (x) { return x.owner === window.AUTH.u; }).length);
-    return '<button class="btab' + (b.id === lib.active ? ' on' : '') + '" data-book="' + b.id + '"><bdi class="bname">' + esc(b.name) + '</bdi><span class="bbadge">' + toAr(cnt) + '</span></button>';
+    return '<button class="btab' + (b.id === lib.active ? ' on' : '') + '" data-book="' + b.id + '"><bdi class="bname">' + esc(dispName_(b.name)) + '</bdi><span class="bbadge">' + toAr(cnt) + '</span></button>';
   }).join('');
   const a = state;
   const n = visCust().length;
@@ -943,13 +943,13 @@ function renderBooks(){
     '<select id="bookSel" data-bookpick="1">' + lib.books.map(function (b) {
       const own = (b.owner && isAdminRole()) ? (' · ' + String(b.owner)) : '';
       const c0 = (b.count != null ? b.count : (b.customers || []).length);
-      return '<option value="' + b.id + '"' + (b.id === lib.active ? ' selected' : '') + '>' + esc(b.name) + own + ' (' + toAr(c0) + ')' + (b.upd ? '' : ' · مش على السيرفر') + '</option>';
+      return '<option value="' + b.id + '"' + (b.id === lib.active ? ' selected' : '') + '>' + esc(dispName_(b.name)) + own + ' (' + toAr(c0) + ')' + (b.upd ? '' : ' · مش على السيرفر') + '</option>';
     }).join('') + '</select></div>';
   const othersN = Math.max(0, lib.books.length - 1);
   const srvLine = a.upd ? ('على السيرفر: ' + toAr(a.count != null ? a.count : n) + ' صف · آخر تعديل ' + esc(toAr(fmtDate(a.upd)))) : 'مش على السيرفر — ارفعه';
   bar.innerHTML = picker + '<div class="btabs">' + tabs + '</div>' +
-    '<div class="bline2">بتشوف شيت «' + esc(a.name) + '»' + (othersN ? ' — عندك ' + toAr(othersN) + ' شيت تاني فوق' : '') + ' · ' + srvLine + '</div>' +
-    '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(a.name) + '</bdi> · ' + toAr(n) + (n === 1 ? ' عميل' : (n >= 3 && n <= 10 ? ' عملاء' : ' عميل')) + ' · اتحمّل ' + esc(toAr(fmtDate(a.at))) + '</div>' +
+    '<div class="bline2">بتشوف شيت «' + esc(dispName_(a.name)) + '»' + (othersN ? ' — عندك ' + toAr(othersN) + ' شيت تاني فوق' : '') + ' · ' + srvLine + '</div>' +
+    '<div class="binfo2"><div class="bline"><bdi class="bname2">' + esc(dispName_(a.name)) + '</bdi> · ' + toAr(n) + (n === 1 ? ' عميل' : (n >= 3 && n <= 10 ? ' عملاء' : ' عميل')) + ' · اتحمّل ' + esc(toAr(fmtDate(a.at))) + '</div>' +
     (isAdminRole() ? '<button class="bdel" data-delbook="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg> امسح الشيت ده</button>' : '') + '</div>';
 }
 function bookSelCss_(){}
@@ -2004,6 +2004,7 @@ function importItems(items, meta){
     toast('مفيش يوزر مختار — مفيش حاجة اتسجلت. اختار اليوزر الأول وبعدين ارفع');
     return { added: 0, dup: 0, bad: 0, badList: [], blocked: true };
   }
+  const snapCust = state.customers.slice(), snapSheet = state.sheet;
   if (meta) state.sheet = meta;
   const existing = new Set(state.customers.map(c => c.phone).filter(Boolean));
   const seen = new Set();
@@ -2032,7 +2033,10 @@ function importItems(items, meta){
   });
   saveState();
   renderAll();
-  pushUploadRows(items, meta);
+  pushUploadRows(items, meta, function () {
+    state.customers = snapCust; state.sheet = snapSheet;
+    saveState(); renderAll();
+  });
   return { added: added, dup: dup, bad: bad, badList: badList };
 }
 function renderReport(rep){
@@ -2866,9 +2870,16 @@ async function addPay(){
 }
 async function api(o){
   let r;
+  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const tmo = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 120000) : null;
   try {
-    r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o) });
-  } catch (e) { throw new Error('الشبكة قطعت قبل ما السيرفر يرد — جرّب تاني'); }
+    r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o), signal: ctl ? ctl.signal : undefined });
+  } catch (e) {
+    if (tmo) clearTimeout(tmo);
+    if (e && e.name === 'AbortError') throw new Error('السيرفر اتأخر أكتر من دقيقتين — جرّب تاني');
+    throw new Error('الشبكة قطعت قبل ما السيرفر يرد — جرّب تاني');
+  }
+  if (tmo) clearTimeout(tmo);
   if (!r.ok) throw new Error('السيرفر رد ' + r.status);
   let j;
   try { j = await r.json(); } catch (e) { throw new Error('السيرفر رد بصفحة مش مفهومة — جرّب تاني'); }
@@ -3297,8 +3308,9 @@ function splitEven_(arr, n){
   }
   return out;
 }
+function dispName_(n){ return String(n == null ? '' : n).replace(/^[0-9]+\s*-\s*/, '').trim(); }
 function bookName_(meta){ return String((state && state.name) || (state && state.sheet && state.sheet.name) || (meta && meta.name) || '').trim(); }
-async function pushUploadRows(items, meta){
+async function pushUploadRows(items, meta, rollback){
   if (subBlock()) return;
   const targets = distTargets_();
   if (!targets.length) {
@@ -3383,6 +3395,7 @@ async function pushUploadRows(items, meta){
           '<div class="hint" style="margin-top:6px">حدّد المنطقة لليوزرز من «الإعدادات»، أو ضيف يوزر من غير منطقة، وبعدها ارفع تاني.</div>' +
           '</div></div>';
         toast('الاستيراد هيترفض — شوف التفاصيل في التقرير');
+        if (typeof rollback === 'function') rollback();
         return;
       }
       if (repBox) repBox.innerHTML = '<div class="busy" style="display:block"><b>هيتوزّع إزاي؟</b>' +
@@ -3392,11 +3405,13 @@ async function pushUploadRows(items, meta){
         (meta && !meta.regionHeader ? '<div class="hint" style="margin-top:6px">مفيش عمود منطقة في الشيت ده — التوزيع بالتساوي</div>' : '') +
         '<div class="hint" style="margin-top:6px">على اليوزرز:<div>' + perLines + '</div></div>' +
         '</div></div>';
+      setBusy('بوزّع ' + toAr(allRows.length) + ' صف على ' + toAr(targets.length) + ' يوزر...');
       const r = await api({ action: 'distribute', t: s.t, users: targets, name: bookName_(meta) || '', rows: allRows });
       if (!r || !r.ok) {
         const msg = srvErrAr_((r && r.err) || '?', r);
         if (repBox) repBox.innerHTML = '<div class="busy" style="display:block;border-color:#c0392b"><b style="color:#c0392b">التوزيع اترفض</b><div style="margin-top:8px;line-height:1.9">' + esc(msg) + '</div></div>';
         toast(msg);
+        if (typeof rollback === 'function') rollback();
         return;
       }
       const actualPer = Object.keys(r.per || {}).map(function (k) { return k + ': ' + toAr(r.per[k]); }).join(' · ');
